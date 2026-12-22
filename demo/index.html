@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chuse Shop</title>
+<meta name="claude:search" content="Interactive demo of an online shop for children's clothes, in Vietnamese. Clothes hang on a washing line that sways, a tape-measure slider picks the size by the child's height, and a full-screen vertical video feed like TikTok sells products. Timed sales with a countdown, daily vouchers and product links to share. Other shops can list their own products and categories with a live preview and fee comparison. Families can match outfits for the lunar new year, and a small game lets the child pick a favourite. Includes a home page, a product detail page, a cart, and a nail spa section in a dark, elegant style of its own.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant:wght@400;500;600&family=Paytone+One&display=swap">
+<link rel="stylesheet" href="style.css?v=17">
+</head>
+<body>
+<a class="skip" href="#main" data-act="skip">Tới nội dung</a>
+
+<header class="top">
+  <a class="logo" href="#home" aria-label="Chuse Shop, trang chủ">chuse</a>
+  <nav class="worlds" aria-label="Gian hàng">
+    <a href="#home" data-world-link="kids">Đồ trẻ em</a>
+    <a href="#nail" data-world-link="nail">Nail &amp; Spa</a>
+  </nav>
+  <label class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+    <input id="q" type="search" placeholder="Tìm váy, áo mưa, đồ ngủ" aria-label="Tìm sản phẩm" autocomplete="off">
+  </label>
+  <a class="saleLink deskonly" href="#sale">Săn sale</a>
+  <button class="pill deskonly" data-act="feed">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 8.5v7l5.5-3.5z" class="fill"/></svg>
+    Lướt video
+  </button>
+  <button class="icon deskonly" data-act="cart" aria-label="Mở giỏ hàng">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8a3 3 0 016 0"/></svg>
+    <b class="count" hidden></b>
+  </button>
+</header>
+
+<main id="main" tabindex="-1"></main>
+
+<footer class="foot">
+  <div>
+    <p class="logo">chuse</p>
+    <p>Bản demo thiết kế. Sản phẩm, giá, bảng size và tồn kho là dữ liệu mẫu.</p>
+  </div>
+  <nav aria-label="Chân trang">
+    <a href="#home">Đồ trẻ em</a>
+    <a href="#nail">Nail &amp; Spa</a>
+    <a href="#ban-hang">Bán cùng Chuse</a>
+    <button data-act="feed">Lướt video</button>
+    <button data-act="cart">Giỏ hàng</button>
+  </nav>
+</footer>
+
+<nav class="dock" aria-label="Điều hướng nhanh">
+  <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Trang chủ</a>
+  <a href="#sale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="8" cy="8" r="1.500"/></svg>Săn sale</a>
+  <button data-act="feed" class="main"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 8.5v7l5.5-3.5z" class="fill"/></svg>Lướt video</button>
+  <button data-act="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8a3 3 0 016 0"/></svg>Giỏ hàng<b class="count" hidden></b></button>
+</nav>
+
+<dialog id="feed" aria-label="Lướt video"></dialog>
+<dialog id="game" aria-label="Để bé tự chọn"></dialog>
+<dialog id="cart" class="drawer" aria-label="Giỏ hàng"></dialog>
+<dialog id="sheet" class="sheet" aria-label="Chọn màu và size"></dialog>
+<div id="toast" popover="manual" role="status"></div>
+
+<script src="art.js?v=17"></script>
+<script src="app.js?v=17"></script>
+</body>
+</html>
