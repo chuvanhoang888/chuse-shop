@@ -53,6 +53,31 @@ const VOUCHER_MIN = 149000, SHIP = 25000, FREE_SHIP = 299000;
 // Selling on Chuse. The 6% fee is a proposal. Shopee: 6% transaction + from 15.5% fixed (kids' fashion) + 3.000đ an order, GHN summary, 12/2026.
 const CHUSE_FEE = .06, SHOPEE_FEE = .06 + .155, SHOPEE_ORDER = 3000;
 const PALETTE = [['Đỏ', '#df4330', '#fff0d9', '#ffd6cc'], ['Hồng', '#ff8fa3', '#ffffff', '#ffe0e2'], ['Vàng', '#ffce3a', '#ffffff', '#fff1bd'], ['Xanh lá', '#3fae5a', '#ffe066', '#cdf0cf'], ['Xanh dương', '#2f6fe4', '#ffffff', '#c9e2ff'], ['Tím', '#8f6fd6', '#fff3b0', '#e8defc'], ['Nâu', '#b06a3b', '#ffe0b8', '#f8dcc0'], ['Đen', '#2b2f3a', '#ffffff', '#dfe3ec'], ['Trắng', '#ffffff', '#2f6fe4', '#ffd9a8']];
+/* Every line Chuse sells. The menu, footer and search are drawn from this list.
+   To add one: put it here, write its page in PAGES (app.js), style it under [data-world=<id>] (style.css), and give its products world: '<id>'. */
+const WORLDS = [
+  { id: 'kids', name: 'Đồ trẻ em', hash: '#home', bg: '#8ed3f7', types: ['Áo', 'Váy', 'Quần', 'Đồ bộ', 'Đồ ngủ'] },
+  { id: 'nail', name: 'Nail & Spa', hash: '#nail', bg: '#2c0812', types: ['Sơn gel', 'Vẽ móng', 'Dưỡng tay', 'Gội dưỡng sinh'] }
+];
+// Only to preview the menu with many lines. Nothing is sold here.
+const SAMPLE_WORLDS = [['Đồ người lớn', '#e9e2d6'], ['Điện tử', '#dfe5ee'], ['Đồ chơi', '#ffe28a'], ['Mẹ và bé', '#ffd9cf']].map(([name, bg]) => ({ name, bg, sample: true, types: [] }));
+
+/* The Chuse duck: our own character, for the kids' world only. The clothespin on its head comes from the washing line. */
+const duck = pose => `<svg class="duck ${pose}" viewBox="0 0 200 210" aria-hidden="true">
+  <path d="M80 184v18h18M112 184v18h18" fill="none" stroke="#f07f1a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 116C8 98 16 88 28 98C42 110 56 106 72 100C104 88 152 100 153 140C154 176 122 192 92 192C52 192 30 158 20 116Z" fill="#ffce3a"/>
+  <path d="M38 160C52 184 72 192 92 192C122 192 154 176 153 138C142 164 118 174 92 174C70 174 50 170 38 160Z" fill="#f2b32a"/>
+  <g class="wing"><path d="M56 124C72 108 108 112 113 132C112 156 78 166 62 150C52 142 50 132 56 124Z" fill="#eea51f"/><path d="M68 140q12 10 28 4" fill="none" stroke="#ffce3a" stroke-width="4" stroke-linecap="round"/></g>
+  <g class="head">
+    <g transform="rotate(-20 106 24)"><rect x="96" y="-2" width="10" height="38" rx="3" fill="#e3ab63"/><rect x="108" y="-2" width="10" height="38" rx="3" fill="#c98b3f"/><path d="M95 16h24" stroke="#7d86a8" stroke-width="5" stroke-linecap="round"/></g>
+    <circle cx="120" cy="64" r="42" fill="#ffce3a"/><circle cx="106" cy="80" r="8" fill="#ff9f6b" opacity=".75"/>
+    <g class="eyes"><ellipse cx="122" cy="56" rx="6" ry="8" fill="#17224d"/><ellipse cx="148" cy="56" rx="5" ry="7.500" fill="#17224d"/><circle cx="124" cy="53" r="2.200" fill="#fff"/><circle cx="150" cy="53" r="2" fill="#fff"/></g>
+    <path class="jaw" d="M136 76Q156 86 168 79Q160 95 138 88Z" fill="#d9661a"/><path d="M132 68Q160 56 184 72Q162 84 134 80Q128 74 132 68Z" fill="#f07f1a"/>
+  </g>
+  <path d="M82 98Q118 122 155 98L156 112Q118 138 81 113Z" fill="#d9301a"/><path d="M92 114l-8 28 18-4 4-18z" fill="#b5240f"/><g fill="#fff"><circle cx="100" cy="116" r="3"/><circle cx="118" cy="121" r="3"/><circle cx="136" cy="116" r="3"/></g>
+</svg>`;
+const basket = `<svg class="basket" viewBox="0 0 100 74" aria-hidden="true"><path d="M4 8h92l-10 58q-1 6-7 6H21q-6 0-7-6z" fill="#2f6fe4"/><path d="M0 4h100v14H0z" fill="#1f53b5"/><path d="M28 30v30M50 30v30M72 30v30" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>`;
+
 // Programmes a shop can switch on. The shop pays for them, so they only touch its own goods.
 const PROMOS = { sale: { on: false, off: 20, till: '', items: [] }, combo: { on: false, two: 5, three: 10 }, voucher: { on: false, value: 20000, min: 200000 }, ship: { on: false, min: 300000 } };
 const SAMPLE_SHOP = { name: 'Tiệm Mây', info: { phone: '0900 000 000', type: 'person', area: 'TP. Hồ Chí Minh', street: 'Địa chỉ mẫu' }, promos: { ...PROMOS, combo: { on: true, two: 5, three: 8 } }, cats: ['Đồ mùa lạnh', 'Đồ đi chơi'], items: [

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant:wght@400;500;600&family=Paytone+One&display=swap">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <a class="skip" href="#main" data-act="skip">Tới nội dung</a>
@@ -16,12 +16,12 @@
 <header class="top">
   <a class="logo" href="#home" aria-label="Chuse Shop, trang chủ">chuse</a>
   <nav class="worlds" aria-label="Gian hàng">
-    <a href="#home" data-world-link="kids">Đồ trẻ em</a>
-    <a href="#nail" data-world-link="nail">Nail &amp; Spa</a>
+    <a href="#home">Đồ trẻ em</a>
+    <a href="#nail">Nail &amp; Spa</a>
   </nav>
   <label class="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
-    <input id="q" type="search" placeholder="Tìm váy, áo mưa, đồ ngủ" aria-label="Tìm sản phẩm" autocomplete="off">
+    <input id="q" type="search" placeholder="Tìm váy, áo mưa, sơn gel" aria-label="Tìm sản phẩm và dịch vụ" autocomplete="off">
   </label>
   <a class="saleLink deskonly" href="#sale">Săn sale</a>
   <button class="pill deskonly" data-act="feed">
@@ -42,11 +42,11 @@
     <p>Bản demo thiết kế. Sản phẩm, giá, bảng size và tồn kho là dữ liệu mẫu.</p>
   </div>
   <nav aria-label="Chân trang">
-    <a href="#home">Đồ trẻ em</a>
-    <a href="#nail">Nail &amp; Spa</a>
+    <span id="footWorlds"></span>
     <a href="#ban-hang">Bán cùng Chuse</a>
     <button data-act="feed">Lướt video</button>
     <button data-act="cart">Giỏ hàng</button>
+    <button data-act="tryMenu" id="tryMenu"></button>
   </nav>
 </footer>
 
@@ -59,11 +59,12 @@
 
 <dialog id="feed" aria-label="Lướt video"></dialog>
 <dialog id="game" aria-label="Để bé tự chọn"></dialog>
+<dialog id="menuBox" aria-label="Ngành hàng"></dialog>
 <dialog id="cart" class="drawer" aria-label="Giỏ hàng"></dialog>
 <dialog id="sheet" class="sheet" aria-label="Chọn màu và size"></dialog>
 <div id="toast" popover="manual" role="status"></div>
 
-<script src="art.js?v=17"></script>
-<script src="app.js?v=17"></script>
+<script src="art.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

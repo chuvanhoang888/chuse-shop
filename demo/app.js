@@ -25,6 +25,7 @@
   joinShop();
 
   let height = load('height', 98), cart = load('cart', []).filter(i => byId(i.id)), liked = new Set(load('liked', []));
+  let toShop = false; // scroll to the product grid after the next render
   let cat = 'Tất cả', query = '', homeScroll = 0, choice = null, view = 'hang', polish = 0;
 
   const sizeFor = h => +Object.keys(SIZES).find(s => h <= SIZES[s][1]) || 130;
@@ -82,12 +83,13 @@
   const dealCard = ([id, off, all, rest]) => { const p = byId(id); return `<article class="deal"><a href="#sp-${id}" data-id="${id}" style="background:${p.colors[0][3]}">${garmentSvg(p)}<span class="off">-${off}%</span></a>
       <h3><a href="#sp-${id}">${p.name}</a></h3><p class="price">${money(cut(p.price, off))} <s>${money(p.price)}</s></p><div class="stock"><i style="width:${rest / all * 100}%"></i><span>Còn ${rest} trên ${all} cái</span></div><button class="btn" data-act="pick" data-id="${id}">Chọn size</button></article>`; };
   const hours = s => `${s.from}:00–${s.to}:00`;
+  let fresh = -1; // the pocket just opened: the duck pops out of it
   function salePage() {
     const now = slotNow(), later = SALES.filter(s => s.from >= now.to), next = later.length ? later : [SALES[0]], d = run();
     const week = ['bo-dua-hau', 'ao-khung-long', 'vay-co-sen', 'ao-mua-vit', 'do-ngu-trang-sao', 'yem-gau', 'ao-dai'].map(byId);
     main.innerHTML = `<section class="saleHero"><div class="saleTop"><h1>Săn sale</h1><p>Đang giảm, hết lúc ${now.to}:00</p>${clock()}</div><div class="deals">${now.items.map(dealCard).join('')}</div></section>
       <section class="pockets"><div class="heroText"><h2>Lục túi áo, mỗi ngày một voucher</h2><p>Ghé liên tục thì voucher lớn dần. Bỏ một ngày thì bắt đầu lại từ đầu.</p></div>
-        ${lineUp(week, (p, i) => { const st = i < d ? 'got' : i === d && !doneToday() ? 'today' : 'wait'; return `<button class="swing ${st}" data-swing data-act="pocket" ${st === 'today' ? '' : 'disabled'} aria-label="Ngày ${i + 1}, voucher ${money(DAILY[i])}${st === 'got' ? ', đã nhận' : ''}"><i class="peg"></i><i class="peg r"></i>${garmentSvg(p)}<span class="tag">${st === 'got' ? 'Đã nhận' : DAILY[i] / 1000 + 'k'}</span></button>`; })}
+        ${lineUp(week, (p, i) => { const st = i === fresh ? 'got fresh' : i < d ? 'got' : i === d && !doneToday() ? 'today' : 'wait'; return `<button class="swing ${st}" data-swing data-act="pocket" ${st === 'today' ? '' : 'disabled'} aria-label="Ngày ${i + 1}, voucher ${money(DAILY[i])}${i < d ? ', đã nhận' : ''}"><i class="peg"></i><i class="peg r"></i>${garmentSvg(p)}${i === fresh ? `<span class="peek"><span>${duck('happy')}<b>${DAILY[i] / 1000}k</b></span><i></i></span>` : ''}<span class="tag">${i < d ? 'Đã nhận' : DAILY[i] / 1000 + 'k'}</span></button>`; })}
         <p class="walletLine">${wallet.length ? `Bạn có ${wallet.length} voucher, lớn nhất ${money(Math.max(...wallet.map(v => v.value)))}. Giỏ hàng tự dùng voucher lớn nhất khi mua từ ${money(VOUCHER_MIN)} hàng Chuse.` : `Voucher dùng khi mua từ ${money(VOUCHER_MIN)} hàng Chuse, trong 7 ngày.`}</p></section>
       <section class="band"><div class="bandHead"><h2>Sắp giảm</h2></div>${next.map(s => { const key = hours(s), on = remind.includes(key); return `<div class="nextSlot"><div><h3>${later.length ? 'Hôm nay' : 'Ngày mai'}, ${key}</h3><button class="pill" data-act="remind" data-v="${key}" aria-pressed="${on}">${on ? 'Sẽ nhắc bạn' : 'Nhắc tui'}</button></div><div class="soon">${s.items.map(([id, off]) => `<a href="#sp-${id}"><span class="thumb" style="background:${byId(id).colors[0][3]}">${garmentSvg(byId(id))}</span><span><b>${byId(id).name}</b>Giảm ${off}%, còn ${money(cut(byId(id).price, off))}</span></a>`).join('')}</div></div>`; }).join('')}</section>
       ${PRODUCTS.some(p => p.mine && deal(p)) ? `<section class="band"><div class="bandHead"><h2>Shop đang giảm</h2></div><div class="grid">${PRODUCTS.filter(p => p.mine && deal(p)).map(card).join('')}</div></section>` : ''}
@@ -222,7 +224,7 @@
   const ADD = {
     1: () => `<h2>${draft.id ? 'Sửa ảnh và tên' : 'Món này là gì?'}</h2><div class="fld" data-err="photos"><span class="lab">Ảnh, tối đa 5</span><small>Ảnh đầu là ảnh bìa. Chụp chỗ sáng, nền trơn.</small><div id="sfPhotos">${photosHtml()}</div><p class="err" id="e-photos"></p></div>
         ${field('name', 'Tên món đồ', text('name', 'Áo thun cotton in gấu', 60), 'Ghi loại đồ trước, rồi chất vải, rồi hình in.')}
-        ${field('cat', 'Loại đồ trên Chuse', pick('cat', ['Áo', 'Váy', 'Quần', 'Đồ bộ', 'Đồ ngủ'].map(c => [c, c])), 'Tự chọn theo tên. Sai thì đổi lại.')}`,
+        ${field('cat', 'Loại đồ trên Chuse', pick('cat', WORLDS[0].types.map(c => [c, c])), 'Tự chọn theo tên. Sai thì đổi lại.')}`,
     2: () => `<h2>Bán giá nào, còn bao nhiêu?</h2>${field('price', 'Giá bán', `<span class="unit"><input id="f-price" data-f="price" inputmode="numeric" placeholder="149.000" value="${amount(draft.price)}"><i>đ</i></span>`)}<p id="gets">${getsHtml()}</p>
         <div class="fld" data-err="colors"><span class="lab">Màu đang có</span><div id="sfColors">${colorsHtml()}</div><p class="err" id="e-colors"></p></div>
         <div class="fld" data-err="stock"><span class="lab">Size đang có</span><small>Bấm size có bán, rồi chỉnh số cái.</small><div id="sfSizes">${sizesHtml()}</div><p class="err" id="e-stock"></p></div>`,
@@ -367,7 +369,7 @@
       <div class="duo" aria-hidden="true">${['ao-mua-vit', 'do-ngu-trang-sao'].map(id => `<span style="background:${byId(id).colors[0][3]}">${dressed(byId(id))}</span>`).join('')}</div></section>
     <section class="band" id="shop">
       <div class="bandHead"><h2 id="gridTitle"></h2>
-      <div class="chips" role="group" aria-label="Loại đồ">${['Tất cả', 'Áo', 'Váy', 'Quần', 'Đồ bộ', 'Đồ ngủ'].map(c => `<button data-act="cat" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('')}</div></div>
+      <div class="chips" role="group" aria-label="Loại đồ">${['Tất cả', ...WORLDS[0].types].map(c => `<button data-act="cat" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('')}</div></div>
       <div class="grid" id="grid"></div>
     </section>
     <section class="openShop"><div><h2>Shop bạn cũng bán đồ bé?</h2><p>Mở shop trong ba bước, tự đăng hàng. Phí dự kiến 6% mỗi món bán được.</p></div><a class="pill dark" href="#ban-hang">${store.open ? 'Vào shop của tui' : 'Mở shop'}</a></section>
@@ -396,9 +398,11 @@
   function grid() {
     const box = $('#grid'); if (!box) return;
     const s = sizeFor(height), q = plain(query.trim());
-    const list = PRODUCTS.filter(p => !p.hidden && (cat === 'Tất cả' || p.cat === cat) && (!q || plain((p.title || p.name) + ' ' + p.cat).includes(q))).sort((a, b) => inStock(b, s) - inStock(a, s));
-    $('#gridTitle').textContent = q ? `${list.length} món khớp “${query.trim()}”` : `Đồ cho bé cao ${height} cm`;
-    box.innerHTML = list.map(card).join('') || `<div class="empty"><p>Không tìm thấy món nào. Thử từ khác, hoặc xem lại tất cả.</p><button class="pill dark" data-act="reset">Xem tất cả</button></div>`;
+    const list = PRODUCTS.filter(p => !p.hidden && (q || worldOf(p) === 'kids') && (cat === 'Tất cả' || p.cat === cat) && (!q || plain((p.title || p.name) + ' ' + p.cat).includes(q))).sort((a, b) => inStock(b, s) - inStock(a, s));
+    const found = q ? SERVICES.map((v, i) => [...v, i]).filter(v => plain(`${v[0]} ${v[1]} nail spa`).includes(q)) : []; // search covers every line, not just clothes
+    $('#gridTitle').textContent = q ? `${list.length + found.length} kết quả cho “${query.trim()}”` : `Đồ cho bé cao ${height} cm`;
+    const services = found.length ? `<section class="hits"><h3>Nail &amp; Spa</h3><ul>${found.map(v => `<li><a href="#nail"><b>${v[0]}</b><span>${v[1]}</span><b>${money(v[3])}</b></a></li>`).join('')}</ul></section>` : '';
+    box.innerHTML = list.map(card).join('') + services || `<div class="empty"><p>Không tìm thấy món nào. Thử từ khác, hoặc xem lại tất cả.</p><button class="pill dark" data-act="reset">Xem tất cả</button></div>`;
   }
 
   /* ---------- Product detail ---------- */
@@ -506,11 +510,13 @@
       ${row('Tiền hàng', money(a.sum))}${a.combo ? row(`Mua nhiều giảm ${a.rate}%`, '-' + money(a.combo), 'minus') : ''}${a.voucher ? row('Voucher', '-' + money(a.voucher), 'minus') : ''}${row('Phí ship', a.ship ? money(a.ship) : 'Miễn phí')}</section>`;
     cartBox.innerHTML = closeBtn + `<h2>Giỏ hàng</h2>` + (cart.length ? `${parts.map(part).join('')}
       <div class="total"><span>Tổng</span><b>${money(parts.reduce((n, a) => n + a.total, 0))}</b></div><button class="btn wide" data-act="checkout">Đặt hàng</button>`
-      : `<div class="empty"><p>Giỏ đang trống. Lướt vài video để tìm đồ cho bé.</p><button class="pill dark" data-act="feed">Lướt video</button></div>`);
+      : `<div class="empty"><div class="lonely">${duck('seek')}${basket}</div><p>Giỏ đang trống. Lướt vài video để tìm đồ cho bé.</p><button class="pill dark" data-act="feed">Lướt video</button></div>`);
   }
   let toastTimer;
-  function say(text) {
+  const cheer = (p, color) => `<span class="cheer">${duck('happy')}<span class="drop">${garmentSvg(p, color)}</span>${basket}</span>`; // the duck catches what was just added
+  function say(text, scene = '') {
     toast.textContent = text;
+    if (scene) toast.insertAdjacentHTML('afterbegin', `<span aria-hidden="true">${scene}</span>`);
     if (!toast.showPopover) return;
     if (toast.matches(':popover-open')) toast.hidePopover();
     toast.showPopover(); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.hidePopover(), 2400);
@@ -608,24 +614,46 @@
     $$('.strip .mini').forEach(m => miniWatch.observe(m));
   }
 
+  /* ---------- Menu: tabs while there are few lines, a full panel once there are many ---------- */
+  const worldOf = p => p.world || 'kids', PAGES = { kids: home, nail };
+  const menuBox = $('#menuBox'), chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  let manyLines = false;
+  const allWorlds = () => manyLines ? [...WORLDS, ...SAMPLE_WORLDS] : WORLDS;
+  function drawWorlds(now) {
+    const all = allWorlds(), cur = WORLDS.find(w => w.id === now), nav = $('.worlds'), tabs = all.length > 3 ? [cur, ...all.filter(w => w !== cur && !w.sample)].slice(0, 3).sort((a, b) => all.indexOf(a) - all.indexOf(b)) : all;
+    nav.dataset.size = all.length > 3 ? 'many' : all.length > 2 ? 'some' : 'few'; // phones have room for two tabs, desktops for three
+    const link = w => `<a href="${w.hash}" ${w.id === now ? 'aria-current="page"' : ''}>${esc(w.name)}</a>`;
+    nav.innerHTML = tabs.map(link).join('') + `<button class="all" data-act="menu" aria-haspopup="dialog">Tất cả${chevron}</button><button class="now" data-act="menu" aria-haspopup="dialog">${esc(cur.name)}${chevron}</button>`;
+    $('#footWorlds').innerHTML = WORLDS.map(w => `<a href="${w.hash}">${esc(w.name)}</a>`).join('');
+    $('#tryMenu').textContent = manyLines ? 'Về menu hai ngành' : 'Xem thử menu 6 ngành';
+  }
+  function drawMenu() {
+    const art = { kids: () => garmentSvg(byId('vay-co-sen')), nail: handSvg }, now = document.body.dataset.world;
+    menuBox.innerHTML = closeBtn + `<h2>Ngành hàng</h2><div class="tiles">${allWorlds().map(w => w.sample
+      ? `<section class="tile sample" style="background:${w.bg}"><h3>${w.name}</h3><p>Ví dụ, chưa bán</p></section>`
+      : `<section class="tile ${w.id}" style="background:${w.bg}"><a class="big" href="${w.hash}" ${w.id === now ? 'aria-current="page"' : ''}><h3>${esc(w.name)}</h3>${art[w.id]?.() || ''}</a><ul>${w.types.map(t => `<li><a href="${w.hash}" data-type="${t}">${t}</a></li>`).join('')}</ul></section>`).join('')}</div>`;
+  }
+
   /* ---------- Routing ---------- */
   history.scrollRestoration = 'manual';
   let route = null, slotShown = null;
   function render() {
-    const link = parse(), p = link?.p, sale = location.hash === '#sale', extra = { ...SELL, '#gian-hang': shopPage }[location.hash], world = location.hash === '#nail' ? 'nail' : 'kids';
+    const link = parse(), p = link?.p, sale = location.hash === '#sale', extra = { ...SELL, '#gian-hang': shopPage }[location.hash], world = p ? worldOf(p) : WORLDS.find(w => w.hash === location.hash)?.id || 'kids';
     document.body.dataset.world = world; document.body.dataset.page = p ? 'detail' : 'list';
-    $$('[data-world-link]').forEach(a => a.dataset.worldLink === world ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    drawWorlds(world);
     document.body.classList.remove('tinting'); bobs = [];
     if (link && (link.color || link.size)) { // opened from a shared link
       choice = startChoice(p); view = 'hang';
       if (p.colors[link.color]) choice.color = +link.color;
       if (inStock(p, +link.size)) choice.size = +link.size;
     }
-    p ? detail(p) : extra ? extra() : sale ? salePage() : world === 'nail' ? nail() : home();
+    p ? detail(p) : extra ? extra() : sale ? salePage() : PAGES[world]();
     $$('[href="#sale"]').forEach(a => sale ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     document.title = p ? (p.title || p.name) + ' · Chuse Shop' : 'Chuse Shop';
     collect();
-    scrollTo(0, p || extra || sale || world === 'nail' ? 0 : homeScroll); lastY = scrollY;
+    scrollTo(0, p || extra || sale || world !== 'kids' ? 0 : homeScroll);
+    if (toShop) { toShop = false; $('#shop')?.scrollIntoView({ block: 'start', behavior: 'instant' }); }
+    lastY = scrollY;
     route = p ? p.id : extra ? location.hash.slice(1) : sale ? 'sale' : world; slotShown = slotNow();
   }
   function go() {
@@ -647,6 +675,8 @@
     skip: (b, e) => { e.preventDefault(); main.focus(); },
     feed: b => openFeed(+b.dataset.i || 0),
     cart: () => { drawCart(); cartBox.showModal(); },
+    menu: () => { drawMenu(); menuBox.showModal(); },
+    tryMenu: () => { manyLines = !manyLines; drawWorlds(document.body.dataset.world); if (manyLines) acts.menu(); else scrollTo(0, 0); },
     close: b => b.closest('dialog').close(),
     cat: b => { cat = b.dataset.cat; $$('.chips button').forEach(x => x.setAttribute('aria-pressed', x === b)); grid(); },
     reset: () => { query = $('#q').value = ''; cat = 'Tất cả'; $$('.chips button').forEach((x, i) => x.setAttribute('aria-pressed', !i)); grid(); },
@@ -654,7 +684,7 @@
     color: b => { choice.color = +b.dataset.i; paint(); refocus(b); },
     size: b => { choice.size = +b.dataset.s; paint(); refocus(b); },
     view: b => { view = b.dataset.v; paint(); refocus(b); },
-    add: () => { if (add()) { if (sheet.open) sheet.close(); say('Đã thêm vào giỏ'); } },
+    add: () => { if (add()) { if (sheet.open) sheet.close(); say('Đã thêm vào giỏ', cheer(byId(choice.id), choice.color)); } },
     buynow: () => { if (add()) acts.cart(); },
     more: b => { cart[b.dataset.i].n++; sync(); },
     less: b => { if (!--cart[b.dataset.i].n) cart.splice(b.dataset.i, 1); sync(); },
@@ -690,7 +720,7 @@
       if (doneToday()) return;
       const n = run(), v = DAILY[n];
       visit = { last: dayKey(), run: n + 1 }; wallet.push({ value: v, till: dayKey(7) }); save('visit', visit); save('wallet', wallet);
-      const y = scrollY; salePage(); collect(); scrollTo(0, y); say(`Trong túi có voucher ${money(v)}`);
+      const y = scrollY; fresh = n; salePage(); fresh = -1; collect(); scrollTo(0, y); say(`Trong túi có voucher ${money(v)}`);
     },
     remind: b => { const k = b.dataset.v, on = !remind.includes(k); remind = on ? [...remind, k] : remind.filter(x => x !== k); save('remind', remind); b.setAttribute('aria-pressed', on); b.textContent = on ? 'Sẽ nhắc bạn' : 'Nhắc tui'; if (on) say('Đã lưu. Bản demo chưa gửi thông báo thật'); },
     withPick: b => { withPick = !withPick; drawShare(); refocus(b); },
@@ -707,7 +737,7 @@
     hold: () => { if (!slot.time) return say('Chọn giờ trước nhé'); sheet.close(); say('Bản demo chưa gửi lịch hẹn thật'); },
     famColor: b => { fam.color = +b.dataset.i; family(); refocus(b); },
     famWho: b => { fam[b.dataset.v].on = !fam[b.dataset.v].on; family(); refocus(b); },
-    famAdd: () => { const on = famPicks().filter(x => x.on); on.forEach(x => put({ id: x.p.id, color: fam.color, size: x.size })); sync(true); say(`Đã thêm ${on.length} món vào giỏ`); },
+    famAdd: () => { const on = famPicks().filter(x => x.on); on.forEach(x => put({ id: x.p.id, color: fam.color, size: x.size })); sync(true); say(`Đã thêm ${on.length} món vào giỏ`, cheer(on[0].p, fam.color)); },
     game: openGame,
     fav: b => { const keep = play.pair[b.dataset.i], next = play.rest.shift(); if (next) { play.round++; +b.dataset.i ? play.pair = [next, keep] : play.pair = [keep, next]; } else play.pair = [keep]; drawGame(); $('.versus button,.won .btn', game).focus({ preventScroll: true }); }
   };
@@ -716,7 +746,13 @@
   const refocus = b => { const d = b.dataset, root = sheet.open ? sheet : main; $(`[data-act=${d.act}]${d.i ? `[data-i="${d.i}"]` : ''}${d.s ? `[data-s="${d.s}"]` : ''}${d.v ? `[data-v="${d.v}"]` : ''}`, root)?.focus({ preventScroll: true }); };
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
-    if (e.target.matches('dialog.drawer,dialog.sheet')) return e.target.close(); // click on the backdrop
+    if (e.target.matches('dialog.drawer,dialog.sheet,#menuBox')) return e.target.close(); // click on the backdrop
+    const pickLine = e.target.closest('#menuBox a');
+    if (pickLine) {
+      menuBox.close(); query = $('#q').value = ''; homeScroll = 0;
+      cat = pickLine.dataset.type && pickLine.hash === '#home' ? pickLine.dataset.type : 'Tất cả'; toShop = cat !== 'Tất cả';
+      if (pickLine.hash === location.hash) { e.preventDefault(); render(); }
+    }
     if (route === 'kids' && e.target.closest('#main a')) homeScroll = scrollY;
     if (b) acts[b.dataset.act](b, e);
   });
@@ -768,6 +804,7 @@
     if (f || size) { fine(e.target.closest('[data-err]')?.dataset.err); keep(); show('#preview', previewHtml()); }
     if (e.target.id === 'h') { height = +e.target.value; save('height', height); choice = null; measure(); }
     if (e.target.id === 'q') {
+      if (!query && cat !== 'Tất cả') { cat = 'Tất cả'; $$('[data-act=cat]').forEach(x => x.setAttribute('aria-pressed', x.dataset.cat === cat)); }
       query = e.target.value;
       if (route !== 'kids') { homeScroll = 0; location.hash = '#home'; } else grid();
       requestAnimationFrame(() => setTimeout(() => query && $('#shop')?.scrollIntoView({ block: 'start' }), route === 'kids' ? 0 : 400));

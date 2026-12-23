@@ -12,6 +12,10 @@ Cập nhật 22/12/2026.
 - Shop khác tự chọn và tự cài khuyến mãi của mình, tự chịu phần giảm.
 - Khuyến mãi cộng dồn giảm hơn nửa giá thì chỉ cảnh báo shop, không chặn.
 - Mở shop và đăng món phải rõ ràng như Shopee nhưng càng dễ càng tốt.
+- Đồ trẻ em có chuyển động hoạt hình với chú vịt riêng của Chuse (`duck` trong `demo/art.js`). Đang thử ở 3 chỗ: thêm vào giỏ, lục túi áo, giỏ trống. Trang nail và trang người bán không dùng vịt.
+- Ngành hàng nằm trong một danh sách `WORLDS` ở `demo/art.js`; menu, chân trang và bảng ngành tự vẽ theo đó. Máy tính: từ 4 ngành thì có nút "Tất cả". Điện thoại: từ 3 ngành thì gom thành một nút. Mỗi ngành mới vẫn cần trang riêng trong `PAGES` (`demo/app.js`) và giao diện riêng trong `demo/style.css`.
+- Shop khác không được thêm mục vào menu chung; danh mục riêng chỉ nằm trong gian hàng của họ.
+- Tìm kiếm trả về cả dịch vụ nail. Nút "Xem thử menu 6 ngành" ở chân trang chỉ để xem trước, bỏ đi khi làm bản thật.
 
 ## Chưa làm
 
