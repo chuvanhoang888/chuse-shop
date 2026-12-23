@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Chuse Shop, quần áo trẻ em</title>
+<meta name="description" content="Quần áo trẻ em chọn theo chiều cao của bé. Lướt video, thấy thích thì mua, nhận hàng rồi trả tiền.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant:wght@400;500;600&family=Paytone+One&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-act="skip">Tới nội dung</a>
+<header class="top">
+  <a class="logo" href="/" aria-label="Chuse Shop, trang chủ">chuse</a>
+  <nav class="worlds" aria-label="Ngành hàng"></nav>
+  <label class="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5"/></svg>
+    <input id="q" type="search" placeholder="Tìm váy, áo thun, đồ ngủ" aria-label="Tìm sản phẩm" autocomplete="off">
+  </label>
+  <a class="saleLink deskonly" href="/sale">Săn sale</a>
+  <button class="pill deskonly" data-act="feed" data-video aria-label="Lướt video">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 8.5v7l5.5-3.5z" class="fill"/></svg><span>Lướt video</span>
+  </button>
+  <a class="deskLink" href="/quan-tri" aria-label="Quản trị Chuse" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></svg><span>Quản trị</span><b class="need" hidden></b></a>
+  <a class="shopLink deskonly" href="/ban-hang" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v8h14v-8M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/></svg><span></span><b class="need" hidden></b></a>
+  <a class="icon bell" href="/thong-bao" aria-label="Thông báo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/></svg><b class="need" hidden></b></a>
+  <a class="icon meLink" href="/tai-khoan" aria-label="Tôi: đơn hàng, yêu thích, voucher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg><span>Tôi</span></a>
+  <button class="icon cartBtn" data-act="cart" aria-label="Mở giỏ hàng">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8a3 3 0 016 0"/></svg><b class="count" hidden></b>
+  </button>
+</header>
+
+<main id="main" tabindex="-1"><p class="loading">Đang tải…</p></main>
+
+<footer class="foot">
+  <div><p class="logo">chuse</p><p>Quần áo vừa chiều cao của bé. Nhận hàng rồi trả tiền.</p></div>
+  <nav aria-label="Chân trang"><span id="footWorlds"></span><a href="/sale">Săn sale</a><a href="/tai-khoan/don">Đơn hàng</a><a href="/tai-khoan/yeu-thich">Yêu thích</a><a href="/chinh-sach">Chính sách</a><a class="sellFoot" href="/ban-hang" hidden>Bán cùng Chuse</a></nav>
+</footer>
+
+<nav class="dock" aria-label="Điều hướng nhanh">
+  <a href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Trang chủ</a>
+  <a href="/sale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="8" cy="8" r="1.500"/></svg>Săn sale</a>
+  <button data-act="feed" data-video class="main"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 8.5v7l5.5-3.5z" class="fill"/></svg>Lướt video</button>
+  <a class="dockSell" href="/ban-hang" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v8h14v-8M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/></svg>Bán hàng<b class="need" hidden></b></a>
+  <a href="/tai-khoan"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>Tôi</a>
+</nav>
+
+<dialog id="feed" aria-label="Lướt video"></dialog>
+<dialog id="game" aria-label="Để bé tự chọn"></dialog>
+<dialog id="menuBox" aria-label="Ngành hàng"></dialog>
+<dialog id="cart" class="drawer" aria-label="Giỏ hàng"></dialog>
+<dialog id="sheet" class="sheet" aria-label="Chọn màu và size"></dialog>
+<div id="orderPop" popover="manual" role="alert"></div>
+<div id="toast" popover="manual" role="status"></div>
+<noscript>Chuse Shop cần bật JavaScript để chạy.</noscript>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

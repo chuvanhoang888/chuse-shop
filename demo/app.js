@@ -13,14 +13,27 @@
   const saved = load('seller', null), store = saved || structuredClone(SAMPLE_SHOP);
   store.open ??= !!saved; store.info ??= { ...SAMPLE_SHOP.info }; // until a shop is opened, the sample shop fills the shelves
   store.promos = { ...structuredClone(PROMOS), ...store.promos };
+  store.state ??= 'ok'; // Chuse's verdict on the shop: wait, ok, back (papers sent back) or locked
+  // What Chuse itself decides: fee, lines on the menu, its own goods, the other shops.
+  const desk = { fee: Math.round(CHUSE_FEE * 1000) / 10, off: [], lines: [], goods: [], tweak: {}, shops: structuredClone(SAMPLE_SHOPS), ...load('admin', {}) };
+  const fee = () => desk.fee / 100, feeText = () => desk.fee.toLocaleString('vi-VN') + '%';
+  const BASE_WORLDS = [...WORLDS];
+  const joinLines = () => WORLDS.splice(0, WORLDS.length, ...[...BASE_WORLDS, ...desk.lines.map(l => ({ ...l, hash: '#nganh-' + l.id }))].filter(w => !desk.off.includes(w.id)));
+  joinLines();
+  const selling = id => WORLDS.some(w => w.id === id);
   const blank = () => ({ id: null, name: '', price: 0, cat: 'Áo', own: '', note: '', fabric: '', wash: '', colors: [4], stock: {}, photos: [], kind: '', ok: false });
   let draft = load('draft', null) || blank();
-  const asProduct = it => ({ id: it.id, kind: it.kind || 'tee', cat: it.cat, own: it.own, mine: true, shop: esc(store.name), title: it.name, name: esc(it.name), price: it.price,
+  // s is the shop selling it; null means Chuse's own goods
+  const asProduct = (it, s = store) => ({ id: it.id, kind: it.kind || 'tee', cat: it.cat, own: it.own, added: true, mine: s === store, seller: s?.id, shop: s && esc(s.name), title: it.name, name: esc(it.name), price: it.price,
     colors: it.colors.map(i => PALETTE[i]), sizes: Object.keys(it.stock).map(Number), out: Object.keys(it.stock).filter(s => !it.stock[s]).map(Number),
     photos: it.photos, fabric: esc(it.fabric || 'Shop chưa ghi'), wash: esc(it.wash || 'Shop chưa ghi'), note: esc(it.note) });
   function joinShop() {
-    for (let i = PRODUCTS.length; i--;) if (PRODUCTS[i].mine) PRODUCTS.splice(i, 1);
-    PRODUCTS.push(...store.items.filter(i => i.status === 'live').map(asProduct));
+    for (let i = PRODUCTS.length; i--;) if (PRODUCTS[i].added) PRODUCTS.splice(i, 1);
+    for (const p of PRODUCTS) { // changes Chuse made to its built-in goods
+      p.base ??= { price: p.price, out: p.out }; const t = desk.tweak[p.id] || {};
+      p.price = t.price ?? p.base.price; p.out = t.off ? p.sizes : t.out ?? p.base.out;
+    }
+    for (const s of [null, store, ...desk.shops]) if (!s || s.state === 'ok') PRODUCTS.push(...(s ? s.items : desk.goods).filter(i => i.status === 'live').map(i => asProduct(i, s)));
   }
   joinShop();
 
@@ -57,8 +70,9 @@
   }
   const chuseRules = () => ({ combo: [5, 10], voucher: { value: Math.max(0, ...wallet.map(v => v.value)), min: VOUCHER_MIN }, ship: FREE_SHIP });
   function bill() {
-    const lines = cart.map((i, at) => ({ ...i, at, p: byId(i.id) })), ours = lines.filter(i => !i.p.mine), shop = lines.filter(i => i.p.mine);
-    return [ours.length && account('Chuse', ours, chuseRules()), shop.length && account(esc(store.name), shop, shopRules())].filter(Boolean);
+    const lines = cart.map((i, at) => ({ ...i, at, p: byId(i.id) })), ours = lines.filter(i => !i.p.shop), shop = lines.filter(i => i.p.mine);
+    return [ours.length && account('Chuse', ours, chuseRules()), shop.length && account(esc(store.name), shop, shopRules()),
+      ...desk.shops.map(s => { const theirs = lines.filter(i => i.p.seller === s.id); return theirs.length && account(esc(s.name), theirs, {}); })].filter(Boolean);
   }
 
   /* ---------- Shop programmes ---------- */
@@ -98,10 +112,14 @@
 
   /* ---------- Seller page ---------- */
   const keep = () => { // photos can fill the browser's storage, so this one reports failure
-    try { localStorage.setItem('chuse.seller', JSON.stringify(store)); localStorage.setItem('chuse.draft', JSON.stringify(draft)); }
+    try { localStorage.setItem('chuse.seller', JSON.stringify(store)); localStorage.setItem('chuse.draft' + (bench === 'chuse' ? 'Chuse' : ''), JSON.stringify(draft)); localStorage.setItem('chuse.admin', JSON.stringify(desk)); }
     catch { say('Trình duyệt hết chỗ lưu. Bớt ảnh rồi thử lại'); return false; }
     joinShop(); cart = cart.filter(i => byId(i.id)); sync(); return true;
   };
+  // The posting form serves both shops and Chuse, each with its own draft.
+  let bench = 'shop';
+  const drafts = { chuse: load('draftChuse', null) || blank() };
+  function useDraft(who) { if (bench === who) return; drafts[bench] = draft; draft = drafts[who]; bench = who; addStep = 1; }
   const digits = v => +String(v).replace(/\D/g, '').slice(0, 9);
   const field = (f, label, html, hint = '') => `<div class="fld" data-err="${f}"><label for="f-${f}">${label}</label>${html}${hint ? `<small>${hint}</small>` : ''}<p class="err" id="e-${f}"></p></div>`;
   const text = (f, ph, max) => `<input id="f-${f}" data-f="${f}" maxlength="${max}" placeholder="${ph}" value="${esc(draft[f])}" autocomplete="off">`;
@@ -116,23 +134,23 @@
       <div class="chips fill">${Object.keys(draft.stock).length ? `<span>Đặt mỗi size đã chọn</span>${[5, 10, 20].map(n => `<button type="button" data-act="fillStock" data-v="${n}">${n} cái</button>`).join('')}` : '<button type="button" data-act="allSizes">Chọn hết size</button>'}</div>`;
 
   function previewHtml() {
-    const p = asProduct({ ...draft, id: 'xem-truoc', name: draft.name || 'Tên món đồ', colors: draft.colors.length ? draft.colors : [4] }), empty = !draft.photos.length && !draft.kind;
-    const shopee = Math.max(0, draft.price - Math.round(draft.price * SHOPEE_FEE) - SHOPEE_ORDER), chuse = Math.round(draft.price * (1 - CHUSE_FEE));
+    const own = bench === 'chuse', p = asProduct({ ...draft, id: 'xem-truoc', name: draft.name || 'Tên món đồ', colors: draft.colors.length ? draft.colors : [4] }, own ? null : store), empty = !draft.photos.length && !draft.kind;
+    const shopee = Math.max(0, draft.price - Math.round(draft.price * SHOPEE_FEE) - SHOPEE_ORDER), chuse = Math.round(draft.price * (1 - fee()));
     const row = (t, v, c) => `<div class="keepRow ${c}"><span>${t}</span><b>${money(v)}</b><i style="width:${draft.price ? v / draft.price * 100 : 0}%"></i></div>`;
     return `<h2>Khách sẽ thấy</h2><article class="card"><div class="pic" style="background:${p.colors[0][3]}">${empty ? '<span class="noPic">Ảnh bìa hiện ở đây</span>' : garmentSvg(p)}</div>
-        <div class="cardText"><h3>${p.name}</h3><p class="price">${money(draft.price)}</p><p class="by">${p.shop}</p></div></article>
-      <div class="keepBox"><h3>Bán một cái, shop nhận</h3>${draft.price ? row('Trên Chuse, phí 6%', chuse, 'us') + row('Trên Shopee, khoảng', shopee, '') + `<p>Chênh khoảng <b>${money(chuse - shopee)}</b> mỗi cái.</p>` : '<p>Nhập giá bán để xem.</p>'}
-        <small>Mức 6% của Chuse là dự kiến. Phí Shopee lấy mức thấp cho shop thường bán đồ trẻ em (6% + 15,5% + 3.000đ mỗi đơn) theo <a href="https://ghn.vn/blogs/tip-ban-hang/tong-hop-cac-loai-phi-ban-hang-tren-shopee-moi-nhat" target="_blank" rel="noopener">GHN</a>, chưa tính quảng cáo.</small></div>`;
+        <div class="cardText"><h3>${p.name}</h3><p class="price">${money(draft.price)}</p>${own ? '' : `<p class="by">${p.shop}</p>`}</div></article>${own ? '' : `
+      <div class="keepBox"><h3>Bán một cái, shop nhận</h3>${draft.price ? row(`Trên Chuse, phí ${feeText()}`, chuse, 'us') + row('Trên Shopee, khoảng', shopee, '') + `<p>Chênh khoảng <b>${money(chuse - shopee)}</b> mỗi cái.</p>` : '<p>Nhập giá bán để xem.</p>'}
+        <small>Mức ${feeText()} của Chuse là dự kiến. Phí Shopee lấy mức thấp cho shop thường bán đồ trẻ em (6% + 15,5% + 3.000đ mỗi đơn) theo <a href="https://ghn.vn/blogs/tip-ban-hang/tong-hop-cac-loai-phi-ban-hang-tren-shopee-moi-nhat" target="_blank" rel="noopener">GHN</a>, chưa tính quảng cáo.</small></div>`}`;
   }
-  const STATUS = { wait: 'Chờ duyệt', live: 'Đang bán', off: 'Đang ẩn' };
+  const STATUS = { wait: 'Chờ duyệt', live: 'Đang bán', off: 'Đang ẩn', back: 'Bị trả lại' };
   let dropping = null;
   let only = 'all', sent = null;
   const pieces = it => Object.values(it.stock).reduce((a, b) => a + b, 0);
-  const FILTERS = { all: ['Tất cả', () => true], live: ['Đang bán', i => i.status === 'live'], wait: ['Chờ duyệt', i => i.status === 'wait'], out: ['Hết hàng', i => !pieces(i)], off: ['Đang ẩn', i => i.status === 'off'] };
+  const FILTERS = { all: ['Tất cả', () => true], live: ['Đang bán', i => i.status === 'live'], wait: ['Chờ duyệt', i => i.status === 'wait'], back: ['Bị trả lại', i => i.status === 'back'], out: ['Hết hàng', i => !pieces(i)], off: ['Đang ẩn', i => i.status === 'off'] };
   const filterHtml = () => Object.entries(FILTERS).map(([k, [t, f]]) => `<button data-act="only" data-v="${k}" aria-pressed="${k === only}">${t} ${store.items.filter(f).length}</button>`).join('');
   const listHtml = () => store.items.filter(FILTERS[only][1]).map(it => { const p = asProduct(it); return `<li><span class="thumb" style="background:${p.colors[0][3]}">${garmentSvg(p)}</span>
-      <div class="what"><h3>${p.name}</h3><p>${priceHtml(p)}, ${pieces(it) ? `còn ${pieces(it)} cái` : 'hết hàng'}${it.own ? `, ${esc(it.own)}` : ''}</p></div><span class="state ${it.status}">${STATUS[it.status]}</span>
-      <div class="doing">${it.status === 'wait' ? `<button data-act="approve" data-id="${it.id}" class="ok">Duyệt thử</button>` : `<button data-act="hide" data-id="${it.id}">${it.status === 'live' ? 'Ẩn' : 'Bán lại'}</button>`}${it.status === 'live' ? `<a href="#sp-${it.id}">Xem</a>` : ''}<button data-act="editItem" data-id="${it.id}">Sửa</button><button data-act="copyItem" data-id="${it.id}">Chép món</button><button data-act="removeItem" data-id="${it.id}" class="${dropping === it.id ? 'sure' : ''}">${dropping === it.id ? 'Xóa hẳn?' : 'Xóa'}</button></div></li>`; }).join('')
+      <div class="what"><h3>${p.name}</h3><p>${priceHtml(p)}, ${pieces(it) ? `còn ${pieces(it)} cái` : 'hết hàng'}${it.own ? `, ${esc(it.own)}` : ''}</p>${it.status === 'back' ? `<p class="err">${esc(it.reason)}</p>` : ''}</div><span class="state ${it.status}">${STATUS[it.status]}</span>
+      <div class="doing">${['live', 'off'].includes(it.status) ? `<button data-act="hide" data-id="${it.id}">${it.status === 'live' ? 'Ẩn' : 'Bán lại'}</button>` : ''}${byId(it.id) ? `<a href="#sp-${it.id}">Xem</a>` : ''}<button data-act="editItem" data-id="${it.id}" class="${it.status === 'back' ? 'ok' : ''}">${it.status === 'back' ? 'Sửa và gửi lại' : 'Sửa'}</button><button data-act="copyItem" data-id="${it.id}">Chép món</button><button data-act="removeItem" data-id="${it.id}" class="${dropping === it.id ? 'sure' : ''}">${dropping === it.id ? 'Xóa hẳn?' : 'Xóa'}</button></div></li>`; }).join('')
     || `<li class="none">${store.items.length ? 'Không có món nào ở mục này.' : 'Shop chưa có món nào. Bấm “Đăng món” để bắt đầu.'}</li>`;
   const catsHtml = () => store.cats.map((c, i) => `<li><input id="cat-${i}" data-cat-i="${i}" value="${esc(c)}" maxlength="30" aria-label="Tên danh mục ${i + 1}"><span>${store.items.filter(x => x.own === c).length} món</span><button data-act="dropCat" data-i="${i}" aria-label="Xóa danh mục ${esc(c)}">Xóa</button></li>`).join('');
   const ownList = () => [['', 'Không xếp vào danh mục riêng'], ...store.cats.map(c => [c, c])];
@@ -154,11 +172,11 @@
   function trialHtml() {
     const it = store.items.find(i => i.id === trial.id) || store.items[0];
     if (!it) return '<h3>Thử một đơn</h3><p>Đăng món đầu tiên để thử.</p>';
-    const p = asProduct(it), a = account('', [{ p, n: trial.n }], shopRules()), list = p.price * trial.n, fee = Math.round(a.goods * CHUSE_FEE), pays = a.ship ? 0 : SHIP, gets = a.goods - fee - pays, deep = tooDeep();
+    const p = asProduct(it), a = account('', [{ p, n: trial.n }], shopRules()), list = p.price * trial.n, cost = Math.round(a.goods * fee()), pays = a.ship ? 0 : SHIP, gets = a.goods - cost - pays, deep = tooDeep();
     const row = (t, v, c = '') => `<div class="sumRow ${c}"><span>${t}</span><b>${v}</b></div>`;
     return `<h3>Thử một đơn</h3><div class="trialPick"><select id="trialItem" aria-label="Món để thử">${store.items.map(i => `<option value="${i.id}" ${i === it ? 'selected' : ''}>${esc(i.name)}</option>`).join('')}</select><div class="chips" role="group" aria-label="Số cái">${[1, 2, 3].map(n => `<button type="button" data-act="trialN" data-v="${n}" aria-pressed="${n === trial.n}">${n} cái</button>`).join('')}</div></div>
-      <div>${row('Giá niêm yết', money(list))}${list > a.sum ? row('Giảm giá theo đợt', '-' + money(list - a.sum), 'minus') : ''}${a.combo ? row(`Mua nhiều giảm ${a.rate}%`, '-' + money(a.combo), 'minus') : ''}${a.voucher ? row('Voucher của shop', '-' + money(a.voucher), 'minus') : ''}${row('Phí Chuse 6%', '-' + money(fee), 'minus')}${pays ? row('Shop trả ship', '-' + money(pays), 'minus') : ''}<div class="total"><span>Shop nhận</span><b>${money(gets)}</b></div></div>
-      ${deep.length ? `<p class="err">Đang giảm hơn nửa giá: ${deep.join(', ')}. Xem lại kẻo lỗ.</p>` : ''}<small>Phí 6% tính trên tiền hàng sau giảm. Phí ship ${money(SHIP)} là số mẫu. Chưa trừ vốn.</small>`;
+      <div>${row('Giá niêm yết', money(list))}${list > a.sum ? row('Giảm giá theo đợt', '-' + money(list - a.sum), 'minus') : ''}${a.combo ? row(`Mua nhiều giảm ${a.rate}%`, '-' + money(a.combo), 'minus') : ''}${a.voucher ? row('Voucher của shop', '-' + money(a.voucher), 'minus') : ''}${row(`Phí Chuse ${feeText()}`, '-' + money(cost), 'minus')}${pays ? row('Shop trả ship', '-' + money(pays), 'minus') : ''}<div class="total"><span>Shop nhận</span><b>${money(gets)}</b></div></div>
+      ${deep.length ? `<p class="err">Đang giảm hơn nửa giá: ${deep.join(', ')}. Xem lại kẻo lỗ.</p>` : ''}<small>Phí ${feeText()} tính trên tiền hàng sau giảm. Phí ship ${money(SHIP)} là số mẫu. Chưa trừ vốn.</small>`;
   }
   const promoChanged = k => { keep(); show('#ps-' + k, promoState(k)); show('#trial', trialHtml()); show('#mineList', listHtml()); };
 
@@ -183,19 +201,19 @@
         ${regField('street', 'Địa chỉ', 'Số nhà, tên đường, phường xã', 'maxlength="120" autocomplete="street-address"')}`,
     3: () => `<h2>Xác thực người bán</h2><p>Luật yêu cầu sàn biết rõ ai đang bán. ${TYPES[reg.type][0]} cần các giấy này:</p><ul class="docs">${TYPES[reg.type][2].map(d => `<li>${d}</li>`).join('')}</ul>
         <p class="note">Bản demo không thu giấy tờ hay số tài khoản thật.</p>
-        ${regTick('id', 'Dùng giấy tờ mẫu để xác thực thử')}${regTick('agree', 'Tui đồng ý phí 6% mỗi món bán được, nhận lại hàng nếu giao sai mô tả, và chỉ bán đồ có giấy công bố hợp quy')}`
+        ${regTick('id', 'Dùng giấy tờ mẫu để xác thực thử')}${regTick('agree', `Tui đồng ý phí ${feeText()} mỗi món bán được, nhận lại hàng nếu giao sai mô tả, và chỉ bán đồ có giấy công bố hợp quy`)}`
   };
   function openPage() {
     main.innerHTML = `<section class="sellTop"><div><h1>Mở shop trên Chuse</h1><p>Ba bước ngắn, xong là đăng món được ngay.</p></div><button class="pill dark" data-act="tryShop">Xem thử bằng shop mẫu</button></section>
       <div class="sell"><form id="regForm" novalidate>${stepsHtml(['Shop của bạn', 'Nơi lấy hàng', 'Xác thực'], reg.step, 'regStep')}${REG[reg.step]()}
         <div class="sendRow">${reg.step > 1 ? `<button class="pill" type="button" data-act="regStep" data-v="${reg.step - 1}">Quay lại</button>` : ''}<button class="btn" type="submit">${reg.step < 3 ? 'Tiếp theo' : 'Mở shop'}</button></div></form>
-        <aside class="keepBox"><h3>Chuẩn bị sẵn</h3><ul class="docs">${['Số điện thoại', 'Địa chỉ lấy hàng', ...TYPES[reg.type][2]].map(d => `<li>${d}</li>`).join('')}</ul><h3>Phí</h3><p>Dự kiến 6% mỗi món bán được. Mở shop và đăng món không mất tiền.</p></aside></div>`;
+        <aside class="keepBox"><h3>Chuẩn bị sẵn</h3><ul class="docs">${['Số điện thoại', 'Địa chỉ lấy hàng', ...TYPES[reg.type][2]].map(d => `<li>${d}</li>`).join('')}</ul><h3>Phí</h3><p>Dự kiến ${feeText()} mỗi món bán được. Mở shop và đăng món không mất tiền.</p></aside></div>`;
   }
   // Walks to step n, stopping at the first step that still has a problem.
   function regTo(n) {
     for (let i = 1; i < n; i++) if (Object.values(regErrs(i)).some(Boolean)) { reg.step = i; save('reg', reg); openPage(); flag(regErrs(i)); return; }
     if (n > 3) {
-      Object.assign(store, { name: reg.name.trim(), cats: [], items: [], promos: structuredClone(PROMOS), open: true, info: { phone: reg.phone, type: reg.type, area: reg.area.trim(), street: reg.street.trim() } });
+      Object.assign(store, { name: reg.name.trim(), cats: [], items: [], promos: structuredClone(PROMOS), open: true, state: 'wait', reason: '', info: { phone: reg.phone, type: reg.type, area: reg.area.trim(), street: reg.street.trim() } });
       draft = blank(); addStep = 1; reg = newReg(); save('reg', reg); keep(); render(); return say('Shop đã mở. Đăng món đầu tiên nào');
     }
     reg.step = n; save('reg', reg); openPage(); toForm();
@@ -204,22 +222,25 @@
 
   /* ---------- Seller centre: one job per page ---------- */
   const TABS = { 'ban-hang': 'Hàng của shop', 'dang-mon': 'Đăng món', 'khuyen-mai': 'Khuyến mãi', 'danh-muc': 'Danh mục', 'ho-so': 'Thông tin shop' };
+  const SHOP_NEWS = { wait: ['Chuse đang xem hồ sơ shop', 'Cứ đăng món trước. Hồ sơ được duyệt thì món đã duyệt lên trang chính.'], back: ['Hồ sơ shop cần sửa', ''], locked: ['Shop đang bị khóa', ''] };
+  const shopNews = () => { const n = SHOP_NEWS[store.state]; return n ? `<section class="sentBox ${store.state}"><div><h2>${n[0]}</h2><p>${n[1] || esc(store.reason)}</p></div>${store.state === 'back' ? '<button class="btn" data-act="resend">Gửi lại hồ sơ</button>' : ''}</section>` : ''; };
   const centre = (tab, body) => () => {
+    useDraft('shop');
     if (!store.open) return openPage();
-    main.innerHTML = `<section class="shopBar"><span class="face" id="barFace">${esc(store.name[0].toUpperCase())}</span><div><h1 id="barName">${esc(store.name)}</h1><p>${store.items.filter(i => i.status === 'live').length} món đang bán, phí 6%</p></div><a class="pill dark" href="#gian-hang">Xem gian hàng</a></section>
-      <nav class="sellNav" aria-label="Quản lý shop">${Object.entries(TABS).map(([k, t]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${body()}`;
+    main.innerHTML = `<section class="shopBar"><span class="face" id="barFace">${esc(store.name[0].toUpperCase())}</span><div><h1 id="barName">${esc(store.name)}</h1><p>${store.items.filter(i => i.status === 'live').length} món đang bán, phí ${feeText()}</p></div><a class="pill dark" href="#gian-hang">Xem gian hàng</a></section>
+      <nav class="sellNav" aria-label="Quản lý shop">${Object.entries(TABS).map(([k, t]) => `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>${shopNews()}${body()}`;
     const nav = $('.sellNav'), now = $('[aria-current]', nav); nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 20;
   };
   const itemsPage = centre('ban-hang', () => {
     const todo = [['Đăng món đầu tiên', store.items.length, 'dang-mon'], ['Tạo danh mục riêng', store.cats.length, 'danh-muc'], ['Bật một khuyến mãi', Object.keys(store.promos).some(promoOn), 'khuyen-mai']], just = store.items.find(i => i.id === sent);
     return `${just ? `<section class="sentBox"><div><h2>Đã gửi “${esc(just.name)}”</h2><p>Chuse xem ảnh và giấy tờ rồi cho lên trang chính.</p></div><a class="btn" href="#dang-mon">Đăng món nữa</a></section>` : ''}
       ${todo.every(t => t[1]) ? '' : `<section class="band todo"><h2>Việc nên làm</h2><ul>${todo.map(([t, ok, to]) => `<li class="${ok ? 'done' : ''}"><i>${ok ? '✓' : ''}</i>${ok ? `<span>${t}</span>` : `<a href="#${to}">${t}</a>`}</li>`).join('')}</ul></section>`}
-      <section class="band stockList"><div class="bandHead"><div class="chips" role="group" aria-label="Lọc hàng" id="onlyBar">${filterHtml()}</div><a class="btn" href="#dang-mon">Đăng món</a></div><ul id="mineList">${listHtml()}</ul><p class="hint">Nút “Duyệt thử” chỉ có trong bản demo, để đóng vai Chuse. Mọi thứ ở đây lưu trên máy bạn, chưa gửi đi đâu.</p></section>`;
+      <section class="band stockList"><div class="bandHead"><div class="chips" role="group" aria-label="Lọc hàng" id="onlyBar">${filterHtml()}</div><a class="btn" href="#dang-mon">Đăng món</a></div><ul id="mineList">${listHtml()}</ul><p class="hint">Món mới phải chờ Chuse duyệt. Đang xem demo thì đóng vai Chuse ở <a href="#quan-tri">trang quản trị</a>. Mọi thứ lưu trên máy bạn, chưa gửi đi đâu.</p></section>`;
   });
 
   let addStep = 1;
   const NOTES = ['Vải mềm', 'Lưng thun co giãn', 'Cổ rộng, dễ mặc', 'Có túi', 'Không có mác cổ'];
-  const getsHtml = () => draft.price ? `Bán một cái, shop nhận <b>${money(Math.round(draft.price * (1 - CHUSE_FEE)))}</b> sau phí 6%.` : 'Nhập giá để biết shop nhận bao nhiêu.';
+  const getsHtml = () => bench === 'chuse' ? '' : draft.price ? `Bán một cái, shop nhận <b>${money(Math.round(draft.price * (1 - fee())))}</b> sau phí ${feeText()}.` : 'Nhập giá để biết shop nhận bao nhiêu.';
   const guess = name => { const n = plain(name).trim(); return [['do ngu', 'Đồ ngủ'], ['do bo', 'Đồ bộ'], ['bo ', 'Đồ bộ'], ['vay', 'Váy'], ['dam', 'Váy'], ['quan', 'Quần'], ['yem', 'Quần'], ['ao', 'Áo']].find(([k]) => n.startsWith(k))?.[1]; };
   const ADD = {
     1: () => `<h2>${draft.id ? 'Sửa ảnh và tên' : 'Món này là gì?'}</h2><div class="fld" data-err="photos"><span class="lab">Ảnh, tối đa 5</span><small>Ảnh đầu là ảnh bìa. Chụp chỗ sáng, nền trơn.</small><div id="sfPhotos">${photosHtml()}</div><p class="err" id="e-photos"></p></div>
@@ -231,23 +252,26 @@
     3: () => `<h2>Thêm chi tiết</h2><div class="two">${field('fabric', 'Chất liệu', text('fabric', 'Cotton 100%', 60).replace('<input', '<input list="fabrics"'))}${field('wash', 'Cách giặt', text('wash', 'Giặt máy, lộn trái', 60).replace('<input', '<input list="washes"'))}</div>
         <datalist id="fabrics">${['Cotton 100%', 'Cotton pha thun', 'Len pha cotton', 'Vải jean', 'Vải linen'].map(v => `<option>${v}</option>`).join('')}</datalist><datalist id="washes">${['Giặt máy, lộn trái', 'Giặt tay', 'Giặt máy nước lạnh'].map(v => `<option>${v}</option>`).join('')}</datalist>
         ${field('note', 'Mô tả ngắn', `<textarea id="f-note" data-f="note" rows="3" maxlength="240" placeholder="Mặc rộng hay ôm, có gì tiện cho bé">${esc(draft.note)}</textarea><div class="chips" role="group" aria-label="Thêm nhanh vào mô tả">${NOTES.map(t => `<button type="button" data-act="noteAdd" data-v="${t}">+ ${t}</button>`).join('')}</div>`)}
-        ${store.cats.length ? field('own', 'Danh mục riêng của shop', pick('own', ownList())) : ''}
-        <div class="fld" data-err="ok"><label class="agree"><input type="checkbox" id="f-ok" data-f="ok" ${draft.ok ? 'checked' : ''}><span>Tui có giấy công bố hợp quy cho món này</span></label><small>Hàng dệt may phải công bố hợp quy trước khi bán. Chuse sẽ hỏi giấy khi duyệt.</small><p class="err" id="e-ok"></p></div>`
+        ${bench === 'shop' && store.cats.length ? field('own', 'Danh mục riêng của shop', pick('own', ownList())) : ''}
+        <div class="fld" data-err="ok"><label class="agree"><input type="checkbox" id="f-ok" data-f="ok" ${draft.ok ? 'checked' : ''}><span>Tui có giấy công bố hợp quy cho món này</span></label><small>Hàng dệt may phải công bố hợp quy trước khi bán. ${bench === 'chuse' ? 'Giữ giấy để đưa khi bị kiểm tra.' : 'Chuse sẽ hỏi giấy khi duyệt.'}</small><p class="err" id="e-ok"></p></div>`
   };
-  const addPage = centre('dang-mon', () => `<div class="sell"><form id="sellForm" novalidate>${stepsHtml(['Ảnh và tên', 'Giá và size', 'Chi tiết'], addStep, 'addTo')}${ADD[addStep]()}
-        <div class="sendRow">${addStep > 1 ? `<button class="pill" type="button" data-act="addTo" data-v="${addStep - 1}">Quay lại</button>` : ''}<button class="btn" type="submit">${addStep < 3 ? 'Tiếp theo' : draft.id ? 'Lưu và gửi duyệt lại' : 'Gửi duyệt'}</button><button class="plainBtn" type="button" data-act="clearDraft">${draft.id ? 'Bỏ sửa' : 'Xóa nháp, làm lại'}</button></div><small>Nháp tự lưu, thoát ra rồi vào lại vẫn còn.</small></form>
-        <aside id="preview">${previewHtml()}</aside></div>`);
+  const addBody = () => `<div class="sell"><form id="sellForm" novalidate>${stepsHtml(['Ảnh và tên', 'Giá và size', 'Chi tiết'], addStep, 'addTo')}${ADD[addStep]()}
+        <div class="sendRow">${addStep > 1 ? `<button class="pill" type="button" data-act="addTo" data-v="${addStep - 1}">Quay lại</button>` : ''}<button class="btn" type="submit">${addStep < 3 ? 'Tiếp theo' : bench === 'chuse' ? (draft.id ? 'Lưu' : 'Đăng bán') : draft.id ? 'Lưu và gửi duyệt lại' : 'Gửi duyệt'}</button><button class="plainBtn" type="button" data-act="clearDraft">${draft.id ? 'Bỏ sửa' : 'Xóa nháp, làm lại'}</button></div><small>Nháp tự lưu, thoát ra rồi vào lại vẫn còn.</small></form>
+        <aside id="preview">${previewHtml()}</aside></div>`;
+  const shopAdd = centre('dang-mon', addBody), addPage = () => bench === 'chuse' ? deskAdd() : shopAdd();
   function addTo(n) {
     for (let i = 1; i < n; i++) if (Object.values(addErrs(i)).some(Boolean)) { addStep = i; addPage(); flag(addErrs(i)); return; }
     if (n > 3) return send();
     addStep = n; addPage(); toForm();
   }
   function send() {
-    const it = { ...structuredClone(draft), name: draft.name.trim(), status: 'wait', id: draft.id || 'shop' + Date.now().toString(36) }, at = store.items.findIndex(i => i.id === it.id), before = store.items.slice(), old = draft;
-    at < 0 ? store.items.unshift(it) : store.items[at] = it;
+    const ours = bench === 'chuse', box = ours ? desk : store, key = ours ? 'goods' : 'items'; // Chuse's own goods need no approval
+    const it = { ...structuredClone(draft), name: draft.name.trim(), status: ours ? 'live' : 'wait', reason: '', id: draft.id || (ours ? 'chuse' : 'shop') + Date.now().toString(36) }, at = box[key].findIndex(i => i.id === it.id), before = box[key].slice(), old = draft;
+    at < 0 ? box[key].unshift(it) : box[key][at] = it;
     draft = blank();
-    if (!keep()) { store.items = before; draft = old; keep(); return; }
-    addStep = 1; only = 'all'; sent = it.id; location.hash = '#ban-hang';
+    if (!keep()) { box[key] = before; draft = old; keep(); return; }
+    addStep = 1;
+    if (ours) { location.hash = '#hang-chuse'; return say('Món này đang bán trên trang chính'); } only = 'all'; sent = it.id; location.hash = '#ban-hang';
   }
 
   const promoPage = centre('khuyen-mai', () => `<section class="band promos"><div class="bandHead"><div><h2>Khuyến mãi của shop</h2><p>Bật cái nào thì khách thấy cái đó ngay. Shop tự chịu phần giảm, chỉ áp cho hàng của shop.</p></div></div><div class="promoWrap"><ul id="promoList">${promosHtml()}</ul><aside class="keepBox" id="trial">${trialHtml()}</aside></div></section>`);
@@ -257,7 +281,7 @@
   const infoPage = centre('ho-so', () => `<div class="sell"><div id="infoForm"><h2>Thông tin shop</h2><div class="fld"><label for="shopName">Tên shop</label><input id="shopName" maxlength="40" value="${esc(store.name)}"></div>
         ${infoField('phone', 'Số điện thoại', 'type="tel" maxlength="13"')}${infoField('area', 'Tỉnh hoặc thành phố', 'maxlength="40"')}${infoField('street', 'Địa chỉ lấy hàng', 'maxlength="120"')}<small>Sửa là lưu ngay.</small></div>
         <aside class="keepBox"><h3>Người bán</h3><p>${TYPES[store.info.type][0]}, đã xác thực thử bằng giấy tờ mẫu.</p><h3>Đăng ký lại từ đầu</h3><p>Xóa shop demo này cùng ${store.items.length} món trên máy bạn, để thử lại phần mở shop.</p><button class="pill ${closing ? 'sure' : ''}" data-act="closeShop">${closing ? 'Xóa hết, đăng ký lại?' : 'Xóa shop demo'}</button></aside></div>`);
-  const SELL = { '#ban-hang': itemsPage, '#dang-mon': addPage, '#khuyen-mai': promoPage, '#danh-muc': catPage, '#ho-so': infoPage };
+  const SELL = { '#ban-hang': itemsPage, '#dang-mon': shopAdd, '#khuyen-mai': promoPage, '#danh-muc': catPage, '#ho-so': infoPage };
   const show = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
   const fine = k => { const box = $(`[data-err="${k}"]`); if (box?.classList.contains('bad')) { box.classList.remove('bad'); $('#e-' + k).textContent = ''; } };
   const redraw = () => { show('#preview', previewHtml()); show('#mineList', listHtml()); show('#onlyBar', filterHtml()); show('#promoList', promosHtml()); show('#trial', trialHtml()); };
@@ -292,6 +316,72 @@
     main.innerHTML = `<section class="shopTop"><h1>${esc(store.name)}</h1><p>${mine.length} món đang bán trên Chuse</p>${offers().length ? `<ul class="offers">${offers().map(o => `<li>${o}</li>`).join('')}</ul>` : ''}</section><section class="band"><div class="bandHead"><div class="chips" role="group" aria-label="Danh mục của shop">${['', ...cats].map(c => `<button data-act="shopCat" data-v="${esc(c)}" aria-pressed="${c === shopCat}">${c ? esc(c) : 'Tất cả'}</button>`).join('')}</div><a class="pill" href="#ban-hang">Quản lý hàng</a></div>
       <div class="grid">${list.map(card).join('') || '<div class="empty"><p>Gian hàng chưa có món nào đang bán.</p><a class="pill dark" href="#dang-mon">Đăng món</a></div>'}</div></section>`;
   }
+
+  // Another seller's front, read only.
+  const otherShop = s => { const list = PRODUCTS.filter(p => p.seller === s.id); main.innerHTML = `<section class="shopTop"><h1>${esc(s.name)}</h1><p>${list.length} món đang bán trên Chuse, gửi từ ${esc(s.info.area)}</p></section><section class="band"><div class="grid">${list.map(card).join('') || '<div class="empty"><p>Gian hàng chưa có món nào đang bán.</p></div>'}</div></section>`; };
+
+  /* ---------- Admin: what Chuse checks and sets. The real one needs a server and a login ---------- */
+  const DESK_TABS = { 'quan-tri': 'Duyệt hàng', 'duyet-shop': 'Shop', 'hang-chuse': 'Hàng của Chuse', 'phi-nganh': 'Phí và ngành hàng' };
+  const allShops = () => [store, ...desk.shops], queue = () => allShops().flatMap(s => s.items.map(it => ({ s, it })));
+  const findItem = id => queue().find(x => x.it.id === id), shopKey = s => s.id || 'toi', findShop = id => allShops().find(s => shopKey(s) === id);
+  const waiting = { 'quan-tri': () => queue().filter(x => x.it.status === 'wait').length, 'duyet-shop': () => allShops().filter(s => s.state === 'wait').length };
+  const deskPage = (tab, body) => () => {
+    useDraft('chuse');
+    main.innerHTML = `<header class="deskBar"><a class="logo" href="#home" aria-label="Chuse Shop, trang chủ">chuse</a><h1>Quản trị</h1><a class="pill" href="#home">Về trang khách</a></header>
+      <nav class="sellNav" aria-label="Quản trị Chuse">${Object.entries(DESK_TABS).map(([k, t]) => { const n = waiting[k]?.(); return `<a href="#${k}" ${k === tab ? 'aria-current="page"' : ''}>${t}${n ? ` <b class="num">${n}</b>` : ''}</a>`; }).join('')}</nav>
+      ${body()}<p class="hint deskNote">Bản demo ai cũng mở được trang này, dữ liệu chỉ nằm trên máy bạn. Bản thật chỉ người của Chuse đăng nhập mới vào được.</p>`;
+    const nav = $('.sellNav'), now = $('[aria-current]', nav); nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 20;
+  };
+  // Redraw in place, then put focus somewhere sensible because the pressed button is often gone.
+  const deskDraw = (...aim) => { const y = scrollY; DESK[location.hash](); scrollTo(0, y); const el = aim.map(a => $(a)).find(Boolean) || $('.band h2'); if (el) { if (el.tagName === 'H2') el.tabIndex = -1; el.focus({ preventScroll: true }); } };
+
+  let asking = null; // the item or shop being turned down, waiting for a reason
+  const REASONS = { item: ['Ảnh mờ hoặc không phải ảnh thật', 'Thiếu giấy công bố hợp quy', 'Thông tin chưa đủ', 'Nghi hàng nhái'], shop: ['Ảnh giấy tờ bị mờ', 'Tên trên giấy tờ không khớp', 'Bán hàng cấm hoặc hàng nhái', 'Giao sai hàng nhiều lần'] };
+  const askHtml = (kind, id, send) => asking !== kind + id ? '' : `<form id="askForm" data-kind="${kind}" data-id="${id}"><label for="why">Lý do, shop sẽ đọc được</label><div class="chips" role="group" aria-label="Lý do hay gặp">${REASONS[kind].map(r => `<button type="button" data-act="reason" data-v="${r}">${r}</button>`).join('')}</div>
+      <textarea id="why" rows="2" maxlength="200"></textarea><p class="err" id="e-why"></p><div class="sendRow"><button class="btn" type="submit">${send}</button><button class="plainBtn" type="button" data-act="askOff">Thôi</button></div></form>`;
+
+  const BRANDS = ['elsa', 'disney', 'hello kitty', 'doraemon', 'pokemon', 'pikachu', 'peppa', 'nike', 'adidas', 'gucci', 'zara', 'uniqlo'];
+  function warnings(it) { // prompts for a human, not verdicts
+    const words = ` ${plain(it.name + ' ' + it.note)} `, brand = BRANDS.find(b => words.includes(` ${b} `));
+    return [brand && `Nhắc tới “${brand[0].toUpperCase() + brand.slice(1)}”, hỏi giấy bản quyền`, !it.photos.length && 'Dùng hình vẽ mẫu, chưa có ảnh thật', !it.fabric && 'Chưa ghi chất liệu', !it.wash && 'Chưa ghi cách giặt', it.price < 50000 && 'Giá dưới 50.000đ'].filter(Boolean);
+  }
+  let queueTab = 'wait';
+  const QUEUE = { wait: 'Chờ duyệt', live: 'Đang bán', back: 'Đã trả lại' };
+  const queuePage = deskPage('quan-tri', () => {
+    const all = queue(), list = all.filter(x => x.it.status === queueTab);
+    return `<section class="band checks"><h2>Duyệt hàng</h2><div class="chips" role="group" aria-label="Lọc hàng">${Object.entries(QUEUE).map(([k, t]) => `<button data-act="queueTab" data-v="${k}" aria-pressed="${k === queueTab}">${t} ${all.filter(x => x.it.status === k).length}</button>`).join('')}</div><ul>${list.map(({ s, it }) => {
+      const p = asProduct(it, s), warn = warnings(it), id = it.id;
+      return `<li><div class="shotsRow">${(it.photos.length ? it.photos : ['']).map((_, i) => `<span class="thumb" style="background:${p.colors[0][3]}">${garmentSvg(p, 0, i)}</span>`).join('')}</div>
+        <div class="about"><h3>${p.name}</h3><p>${esc(s.name)}${s.state === 'ok' ? '' : ' (shop chưa được duyệt)'}</p>
+          <dl><dt>Giá</dt><dd>${money(it.price)}</dd><dt>Loại</dt><dd>${it.cat}</dd><dt>Màu</dt><dd>${p.colors.map(c => c[0]).join(', ')}</dd><dt>Size, số cái</dt><dd>${Object.entries(it.stock).map(([z, n]) => `${z}: ${n}`).join(', ')}</dd><dt>Chất liệu</dt><dd>${p.fabric}</dd><dt>Cách giặt</dt><dd>${p.wash}</dd><dt>Hợp quy</dt><dd>${it.ok ? 'Shop nói đã có giấy' : 'Chưa có'}</dd></dl>${p.note ? `<p>${p.note}</p>` : ''}</div>
+        <div class="verdict">${it.status === 'back' ? `<p class="err">${esc(it.reason)}</p>` : warn.length ? `<div class="warn"><b>Nên xem kỹ</b><ul>${warn.map(w => `<li>${w}</li>`).join('')}</ul></div>` : ''}
+          ${asking === 'item' + id ? askHtml('item', id, it.status === 'live' ? 'Gỡ xuống' : 'Trả lại shop') : it.status === 'back' ? '<p>Chờ shop sửa rồi gửi lại.</p>' : `<div class="doing">${it.status === 'wait' ? `<button class="ok" data-act="okItem" data-id="${id}">Duyệt</button>` : byId(id) ? `<a href="#sp-${id}">Xem</a>` : ''}<button data-act="ask" data-v="item${id}">${it.status === 'live' ? 'Gỡ xuống' : 'Trả lại'}</button></div>`}</div></li>`;
+    }).join('') || `<li class="none">${{ wait: 'Hết hàng chờ duyệt.', live: 'Chưa có món nào của shop đang bán.', back: 'Chưa trả lại món nào.' }[queueTab]}</li>`}</ul></section>`;
+  });
+
+  const SHOP_STATE = { wait: 'Chờ duyệt', ok: 'Đang hoạt động', back: 'Chờ shop sửa', locked: 'Đang khóa' };
+  const shopsPage = deskPage('duyet-shop', () => `<section class="band checks shops"><h2>Shop trên sàn</h2><ul>${allShops().slice().sort((a, b) => (b.state === 'wait') - (a.state === 'wait')).map(s => { const k = shopKey(s), live = s.items.filter(i => i.status === 'live').length;
+      return `<li><div class="about"><h3>${esc(s.name)} <span class="state ${{ ok: 'live', wait: 'wait' }[s.state] || 'off'}">${SHOP_STATE[s.state]}</span></h3><p>${TYPES[s.info.type][0]}, ${esc(s.info.area)}, ${esc(s.info.phone)}</p><p>${s.items.length} món đã đăng, ${live} món được duyệt</p></div>
+        <div class="about">${s.state === 'wait' ? `<p>Giấy tờ cần xem:</p><ul class="docs">${TYPES[s.info.type][2].map(d => `<li>${d}</li>`).join('')}</ul><p class="hint">Demo không thu giấy tờ thật.</p>` : s.state === 'ok' ? '' : `<p class="err">${esc(s.reason)}</p>`}</div>
+        <div class="verdict">${asking === 'shop' + k ? askHtml('shop', k, s.state === 'ok' ? 'Khóa shop' : 'Trả lại hồ sơ') : `<div class="doing">${s.state === 'ok' ? `<a href="${s.id ? '#shop-' + s.id : '#gian-hang'}">Xem gian hàng</a><button data-act="ask" data-v="shop${k}">Khóa shop</button>` : `<button class="ok" data-act="okShop" data-id="${k}">${s.state === 'locked' ? 'Mở khóa' : 'Duyệt shop'}</button>${s.state === 'wait' ? `<button data-act="ask" data-v="shop${k}">Trả lại hồ sơ</button>` : ''}`}</div>`}</div></li>`; }).join('')}</ul><p class="hint">Khóa shop thì hàng của shop biến khỏi trang khách ngay. Mở khóa thì hàng hiện lại.</p></section>`);
+
+  let tuning = null, scrap = null; // the built-in item being edited, the added item about to be deleted
+  const goodsPage = deskPage('hang-chuse', () => `<section class="band stockList"><div class="bandHead"><h2>Hàng của Chuse</h2><a class="btn" href="#them-hang">Đăng món</a></div><ul>${[...desk.goods.map(it => ({ it, p: asProduct(it, null) })), ...PRODUCTS.filter(p => !p.added && !p.hidden).map(p => ({ p }))].map(({ it, p }) => { const t = desk.tweak[p.id] || {}, gone = p.sizes.every(z => p.out.includes(z)), state = it?.status === 'off' ? ['off', 'Đang ẩn'] : gone ? ['off', 'Hết hàng'] : ['live', 'Đang bán'], id = p.id;
+      return `<li><span class="thumb" style="background:${p.colors[0][3]}">${garmentSvg(p)}</span><div class="what"><h3>${p.name}</h3><p>${money(p.price)}${gone ? '' : `, còn size ${p.sizes.filter(z => !p.out.includes(z)).join(', ')}`}</p></div><span class="state ${state[0]}">${state[1]}</span>
+        <div class="doing">${it ? `<button data-act="goodHide" data-id="${id}">${it.status === 'live' ? 'Ẩn' : 'Bán lại'}</button><button data-act="goodEdit" data-id="${id}">Sửa</button><button data-act="goodDrop" data-id="${id}" class="${scrap === id ? 'sure' : ''}">${scrap === id ? 'Xóa hẳn?' : 'Xóa'}</button>` : `<button data-act="goodOff" data-id="${id}">${t.off ? 'Bán lại' : 'Tạm hết'}</button><button data-act="tune" data-id="${id}" aria-expanded="${tuning === id}">Giá và size</button>`}${byId(id) ? `<a href="#sp-${id}">Xem</a>` : ''}</div>
+        ${tuning === id ? `<form class="tune" id="tuneForm" data-id="${id}"><div class="fld"><label for="newPrice">Giá bán</label><span class="unit"><input id="newPrice" inputmode="numeric" value="${amount(p.price)}"><i>đ</i><button class="btn">Lưu giá</button></span><p class="err" id="e-newPrice"></p></div><div class="fld"><span class="lab">Size còn hàng</span><div class="chips" role="group" aria-label="Size còn hàng">${p.sizes.map(z => `<button type="button" data-act="goodSize" data-id="${id}" data-v="${z}" aria-pressed="${!p.out.includes(z)}" ${t.off ? 'disabled' : ''}>${z}</button>`).join('')}</div><small>${t.off ? 'Đang tạm hết cả món. Bấm “Bán lại” để chỉnh size.' : 'Bấm vào size để đổi còn hoặc hết. Lưu ngay.'}</small></div></form>` : ''}</li>`; }).join('')}</ul></section>`);
+  const deskAdd = deskPage('hang-chuse', addBody);
+
+  const LINE_COLORS = [['Kem', '#efe6d6'], ['Xám xanh', '#dfe5ee'], ['Vàng', '#ffe28a'], ['Hồng', '#ffd9cf'], ['Xanh lá', '#cdf0cf'], ['Tím', '#e3dafa']];
+  let lineColor = 0, dropLine = null;
+  const linesPage = deskPage('phi-nganh', () => { const sample = 149000;
+    return `<section class="band feeBox"><div><h2>Phí mỗi món bán được</h2><p>Tính trên tiền hàng sau giảm giá, chỉ thu của shop khác.</p></div><form id="feeForm"><label for="feeIn">Mức phí</label><span class="unit"><input id="feeIn" inputmode="decimal" value="${desk.fee.toLocaleString('vi-VN')}"><i>%</i><button class="btn">Lưu mức phí</button></span><p class="err" id="e-fee"></p>
+        <p>Món ${money(sample)}: Chuse thu <b>${money(Math.round(sample * fee()))}</b>, shop nhận <b>${money(sample - Math.round(sample * fee()))}</b>.</p><small>Demo đổi ngay ở mọi trang của shop. Bản thật nên báo shop trước khi đổi. Chưa trừ phí cổng thanh toán, hoàn hàng, hỗ trợ khách.</small></form></section>
+      <section class="band lineBox"><div><h2>Ngành hàng</h2><p>Menu, chân trang và bảng ngành tự đổi theo danh sách này.</p></div><div><ul>${[...BASE_WORLDS, ...desk.lines].map(w => { const on = selling(w.id), own = desk.lines.includes(w); return `<li><label class="switch"><input type="checkbox" role="switch" data-line="${w.id}" ${on ? 'checked' : ''} ${w.id === 'kids' ? 'disabled' : ''}><i></i><span><b>${esc(w.name)}</b>${w.id === 'kids' ? 'Trang chính, luôn bật' : esc(w.types.join(', ')) || 'Chưa có loại đồ'}</span></label><div class="doing">${on ? `<a href="${w.hash || '#nganh-' + w.id}">Xem</a>` : ''}${own ? `<button data-act="dropLine" data-id="${w.id}" class="${dropLine === w.id ? 'sure' : ''}">${dropLine === w.id ? 'Xóa hẳn?' : 'Xóa'}</button>` : ''}</div></li>`; }).join('')}</ul>
+        <form id="lineForm"><h3>Thêm ngành hàng</h3><div class="two"><div class="fld"><label for="lineName">Tên ngành</label><input id="lineName" maxlength="20" placeholder="Đồ chơi" autocomplete="off"></div><div class="fld"><label for="lineTypes">Loại đồ, cách nhau bằng dấu phẩy</label><input id="lineTypes" maxlength="120" placeholder="Xếp hình, Thú bông" autocomplete="off"></div></div>
+        <div class="fld"><span class="lab">Màu ô trong menu</span><div class="swatches">${LINE_COLORS.map(([n, c], i) => `<button type="button" data-act="lineColor" data-i="${i}" aria-pressed="${i === lineColor}" aria-label="${n}"><i style="background:${c}"></i></button>`).join('')}</div></div><p class="err" id="e-line"></p><button class="btn">Thêm ngành</button><small>Ngành mới hiện trang “Sắp mở” cho tới khi có giao diện riêng.</small></form></div></section>`; });
+  const DESK = { '#quan-tri': queuePage, '#duyet-shop': shopsPage, '#hang-chuse': goodsPage, '#them-hang': deskAdd, '#phi-nganh': linesPage };
+  const soonPage = w => { main.innerHTML = `<section class="shopTop" style="background:${w.bg}"><h1>${esc(w.name)}</h1><p>Ngành hàng này sắp mở.</p>${w.types.length ? `<ul class="offers">${w.types.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section><section class="band"><a class="pill dark" href="#home">Xem đồ trẻ em</a></section>`; };
 
   /* ---------- Share: the link keeps the chosen colour and size ---------- */
   let withPick = true;
@@ -330,7 +420,7 @@
   /* ---------- "Let the child choose": keep the favourite of two, four times ---------- */
   let play = null;
   function openGame() {
-    const s = sizeFor(height), pool = PRODUCTS.filter(p => !p.hidden && !p.mine && inStock(p, s)).sort(() => Math.random() - .5).slice(0, 5);
+    const s = sizeFor(height), pool = PRODUCTS.filter(p => !p.hidden && !p.shop && inStock(p, s)).sort(() => Math.random() - .5).slice(0, 5);
     play = { pair: pool.slice(0, 2), rest: pool.slice(2), round: 1, total: pool.length - 1 };
     drawGame(); if (!game.open) game.showModal();
   }
@@ -372,8 +462,8 @@
       <div class="chips" role="group" aria-label="Loại đồ">${['Tất cả', ...WORLDS[0].types].map(c => `<button data-act="cat" data-cat="${c}" aria-pressed="${c === cat}">${c}</button>`).join('')}</div></div>
       <div class="grid" id="grid"></div>
     </section>
-    <section class="openShop"><div><h2>Shop bạn cũng bán đồ bé?</h2><p>Mở shop trong ba bước, tự đăng hàng. Phí dự kiến 6% mỗi món bán được.</p></div><a class="pill dark" href="#ban-hang">${store.open ? 'Vào shop của tui' : 'Mở shop'}</a></section>
-    <a class="nailBand" href="#nail"><div><h2>Nail &amp; Spa</h2><p>Một không gian khác của Chuse, sắp mở.</p><span>Vào xem trước</span></div>${handSvg()}</a>`;
+    <section class="openShop"><div><h2>Shop bạn cũng bán đồ bé?</h2><p>Mở shop trong ba bước, tự đăng hàng. Phí dự kiến ${feeText()} mỗi món bán được.</p></div><a class="pill dark" href="#ban-hang">${store.open ? 'Vào shop của tui' : 'Mở shop'}</a></section>
+    ${selling('nail') ? `<a class="nailBand" href="#nail"><div><h2>Nail &amp; Spa</h2><p>Một không gian khác của Chuse, sắp mở.</p><span>Vào xem trước</span></div>${handSvg()}</a>` : ''}`;
     measure(); watchMini();
   }
 
@@ -391,7 +481,7 @@
   const card = p => {
     const s = sizeFor(height), ok = inStock(p, s);
     return `<article class="card"><a href="#sp-${p.id}" data-id="${p.id}" class="pic" style="background:${p.colors[0][3]}">${garmentSvg(p)}${badge(p)}</a>
-      <div class="cardText"><h3><a href="#sp-${p.id}">${p.name}</a></h3><p class="price">${priceHtml(p)}</p>${p.mine ? `<p class="by">${p.shop}</p>` : ''}<p class="${ok ? 'fit' : 'nofit'}">${ok ? 'Còn' : 'Hết'} size ${s}</p>
+      <div class="cardText"><h3><a href="#sp-${p.id}">${p.name}</a></h3><p class="price">${priceHtml(p)}</p>${p.shop ? `<p class="by">${p.shop}</p>` : ''}<p class="${ok ? 'fit' : 'nofit'}">${ok ? 'Còn' : 'Hết'} size ${s}</p>
       <button class="add" data-act="pick" data-id="${p.id}" aria-label="Chọn mua ${p.name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></article>`;
   };
 
@@ -399,7 +489,7 @@
     const box = $('#grid'); if (!box) return;
     const s = sizeFor(height), q = plain(query.trim());
     const list = PRODUCTS.filter(p => !p.hidden && (q || worldOf(p) === 'kids') && (cat === 'Tất cả' || p.cat === cat) && (!q || plain((p.title || p.name) + ' ' + p.cat).includes(q))).sort((a, b) => inStock(b, s) - inStock(a, s));
-    const found = q ? SERVICES.map((v, i) => [...v, i]).filter(v => plain(`${v[0]} ${v[1]} nail spa`).includes(q)) : []; // search covers every line, not just clothes
+    const found = q && selling('nail') ? SERVICES.map((v, i) => [...v, i]).filter(v => plain(`${v[0]} ${v[1]} nail spa`).includes(q)) : []; // search covers every line, not just clothes
     $('#gridTitle').textContent = q ? `${list.length + found.length} kết quả cho “${query.trim()}”` : `Đồ cho bé cao ${height} cm`;
     const services = found.length ? `<section class="hits"><h3>Nail &amp; Spa</h3><ul>${found.map(v => `<li><a href="#nail"><b>${v[0]}</b><span>${v[1]}</span><b>${money(v[3])}</b></a></li>`).join('')}</ul></section>` : '';
     box.innerHTML = list.map(card).join('') + services || `<div class="empty"><p>Không tìm thấy món nào. Thử từ khác, hoặc xem lại tất cả.</p><button class="pill dark" data-act="reset">Xem tất cả</button></div>`;
@@ -450,7 +540,7 @@
         <div class="views" id="views"></div>
       </section>
       <section class="buy">
-        <h1>${p.name}</h1><p class="bigPrice">${priceHtml(p)}</p>${deal(p) ? `<p class="dealLine">Giảm ${deal(p)[1]}%, ${p.mine ? `đến hết ${dayText(store.promos.sale.till)}` : `hết sau ${clock()}`}</p>` : ''}${p.mine ? `<p class="by">Bán bởi <a href="#gian-hang">${p.shop}</a>. Voucher và freeship của Chuse không áp cho món này.</p>${offers().length ? `<ul class="offers">${offers().map(o => `<li>${o}</li>`).join('')}</ul>` : ''}` : ''}<p class="lead">${p.note}</p>
+        <h1>${p.name}</h1><p class="bigPrice">${priceHtml(p)}</p>${deal(p) ? `<p class="dealLine">Giảm ${deal(p)[1]}%, ${p.mine ? `đến hết ${dayText(store.promos.sale.till)}` : `hết sau ${clock()}`}</p>` : ''}${p.shop ? `<p class="by">Bán bởi <a href="${p.mine ? '#gian-hang' : '#shop-' + p.seller}">${p.shop}</a>. Voucher và freeship của Chuse không áp cho món này.</p>${p.mine && offers().length ? `<ul class="offers">${offers().map(o => `<li>${o}</li>`).join('')}</ul>` : ''}` : ''}<p class="lead">${p.note}</p>
         <div id="opts"></div>
         <div class="actions"><button class="btn ghost" data-act="add">Thêm vào giỏ</button><button class="btn" data-act="buynow">Mua ngay</button></div>
       </section>
@@ -505,7 +595,7 @@
     const parts = bill(), row = (t, v, c = '') => `<div class="sumRow ${c}"><span>${t}</span><b>${v}</b></div>`;
     const line = it => { const p = it.p, k = p.colors[it.color], i = it.at;
       return `<li><div class="thumb" style="background:${k[3]}">${garmentSvg(p, it.color)}</div><div><h3>${p.name}</h3><p>${k[0]}, size ${it.size}</p><b>${priceHtml(p)}</b></div><div class="qty"><button data-act="less" data-i="${i}" aria-label="Bớt một ${p.name}">−</button><span>${it.n}</span><button data-act="more" data-i="${i}" aria-label="Thêm một ${p.name}">+</button></div></li>`; };
-    const part = a => `<section class="parcel">${parts.length > 1 || a.lines[0].p.mine ? `<h3 class="seller">${a.name} gửi</h3>` : ''}<ul class="items">${a.lines.map(line).join('')}</ul>
+    const part = a => `<section class="parcel">${parts.length > 1 || a.lines[0].p.shop ? `<h3 class="seller">${a.name} gửi</h3>` : ''}<ul class="items">${a.lines.map(line).join('')}</ul>
       <div class="ship">${a.free ? `<span>${a.need > 0 ? `Thêm ${money(a.need)} nữa để được freeship` : 'Đã được freeship'}</span><div><i style="width:${Math.max(4, Math.min(100, (a.free - a.need) / a.free * 100))}%"></i></div>` : ''}${a.next ? `<span>Thêm một món không sale để giảm ${a.next}%</span>` : ''}${a.tease ? `<span>Thêm ${money(a.tease.need)} để dùng voucher ${money(a.tease.value)}</span>` : ''}</div>
       ${row('Tiền hàng', money(a.sum))}${a.combo ? row(`Mua nhiều giảm ${a.rate}%`, '-' + money(a.combo), 'minus') : ''}${a.voucher ? row('Voucher', '-' + money(a.voucher), 'minus') : ''}${row('Phí ship', a.ship ? money(a.ship) : 'Miễn phí')}</section>`;
     cartBox.innerHTML = closeBtn + `<h2>Giỏ hàng</h2>` + (cart.length ? `${parts.map(part).join('')}
@@ -631,32 +721,40 @@
     const art = { kids: () => garmentSvg(byId('vay-co-sen')), nail: handSvg }, now = document.body.dataset.world;
     menuBox.innerHTML = closeBtn + `<h2>Ngành hàng</h2><div class="tiles">${allWorlds().map(w => w.sample
       ? `<section class="tile sample" style="background:${w.bg}"><h3>${w.name}</h3><p>Ví dụ, chưa bán</p></section>`
-      : `<section class="tile ${w.id}" style="background:${w.bg}"><a class="big" href="${w.hash}" ${w.id === now ? 'aria-current="page"' : ''}><h3>${esc(w.name)}</h3>${art[w.id]?.() || ''}</a><ul>${w.types.map(t => `<li><a href="${w.hash}" data-type="${t}">${t}</a></li>`).join('')}</ul></section>`).join('')}</div>`;
+      : `<section class="tile ${w.id}" style="background:${w.bg}"><a class="big" href="${w.hash}" ${w.id === now ? 'aria-current="page"' : ''}><h3>${esc(w.name)}</h3>${art[w.id]?.() || ''}</a><ul>${w.types.map(t => `<li><a href="${w.hash}" data-type="${esc(t)}">${esc(t)}</a></li>`).join('')}</ul></section>`).join('')}</div>`;
   }
 
   /* ---------- Routing ---------- */
   history.scrollRestoration = 'manual';
   let route = null, slotShown = null;
   function render() {
-    const link = parse(), p = link?.p, sale = location.hash === '#sale', extra = { ...SELL, '#gian-hang': shopPage }[location.hash], world = p ? worldOf(p) : WORLDS.find(w => w.hash === location.hash)?.id || 'kids';
-    document.body.dataset.world = world; document.body.dataset.page = p ? 'detail' : 'list';
-    drawWorlds(world);
+    const link = parse(), p = link?.p, sale = location.hash === '#sale', admin = DESK[location.hash], other = desk.shops.find(s => s.state === 'ok' && '#shop-' + s.id === location.hash), extra = other ? () => otherShop(other) : { ...SELL, ...DESK, '#gian-hang': shopPage }[location.hash], world = p ? worldOf(p) : WORLDS.find(w => w.hash === location.hash)?.id || 'kids';
+    document.body.dataset.world = world; document.body.dataset.page = admin ? 'admin' : p ? 'detail' : 'list';
+    drawWorlds(world); shopDoor();
     document.body.classList.remove('tinting'); bobs = [];
     if (link && (link.color || link.size)) { // opened from a shared link
       choice = startChoice(p); view = 'hang';
       if (p.colors[link.color]) choice.color = +link.color;
       if (inStock(p, +link.size)) choice.size = +link.size;
     }
-    p ? detail(p) : extra ? extra() : sale ? salePage() : PAGES[world]();
+    p ? detail(p) : extra ? extra() : sale ? salePage() : PAGES[world] ? PAGES[world]() : soonPage(WORLDS.find(w => w.id === world));
     $$('[href="#sale"]').forEach(a => sale ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-    document.title = p ? (p.title || p.name) + ' · Chuse Shop' : 'Chuse Shop';
+    document.title = p ? (p.title || p.name) + ' · Chuse Shop' : admin ? 'Quản trị · Chuse Shop' : 'Chuse Shop';
     collect();
     scrollTo(0, p || extra || sale || world !== 'kids' ? 0 : homeScroll);
     if (toShop) { toShop = false; $('#shop')?.scrollIntoView({ block: 'start', behavior: 'instant' }); }
     lastY = scrollY;
     route = p ? p.id : extra ? location.hash.slice(1) : sale ? 'sale' : world; slotShown = slotNow();
   }
+  // The way into the seller centre: always in the header and the phone's bottom bar, with a count when Chuse sent something back.
+  function shopDoor() {
+    const n = store.open ? store.items.filter(i => i.status === 'back').length + (store.state === 'back') : 0;
+    $('.shopLink span').textContent = store.open ? 'Shop của tui' : 'Bán hàng';
+    $$('.need').forEach(b => { b.hidden = !n; b.textContent = n; });
+    $$('.top [href="#ban-hang"],.dock [href="#ban-hang"]').forEach(a => SELL[location.hash] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  }
   function go() {
+    asking = tuning = scrap = dropLine = null;
     const from = route, morph = id => { const el = $$(`#main a[data-id="${id}"] .garment`).find(g => { const r = g.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }); if (el) el.style.viewTransitionName = 'gar'; };
     if (!document.startViewTransition || calm.matches) return render();
     const next = parse()?.p.id;
@@ -667,7 +765,7 @@
   addEventListener('hashchange', go);
   setInterval(() => {
     $$('[data-clock]').forEach(c => c.textContent = left());
-    if (slotNow() !== slotShown && !SELL['#' + route] && !$('dialog[open]')) { const y = scrollY; render(); scrollTo(0, y); } // prices change with the window
+    if (slotNow() !== slotShown && !SELL['#' + route] && !DESK['#' + route] && !$('dialog[open]')) { const y = scrollY; render(); scrollTo(0, y); } // prices change with the window
   }, 1000);
 
   /* ---------- Events ---------- */
@@ -709,7 +807,21 @@
     allSizes: () => { Object.keys(SIZES).forEach(s => draft.stock[s] = 1); sizesChanged(); },
     noteAdd: b => { const t = b.dataset.v, n = draft.note.trim(); if (plain(n).includes(plain(t))) return; draft.note = ((n ? n.replace(/[.,]?$/, '. ') : '') + t).slice(0, 240); $('#f-note').value = draft.note; keep(); },
     copyItem: b => { const it = structuredClone(store.items.find(i => i.id === b.dataset.id)); delete it.status; draft = { ...it, id: null, ok: false, catSet: true }; addStep = 1; keep(); location.hash = '#dang-mon'; say('Đã chép. Đổi ảnh, tên rồi gửi'); },
-    approve: b => { sent = null; $('.sentBox')?.remove(); store.items.find(i => i.id === b.dataset.id).status = 'live'; keep(); redraw(); say('Đã duyệt. Món này đang bán trên trang chính'); },
+    resend: () => { store.state = 'wait'; store.reason = ''; keep(); render(); say('Đã gửi lại hồ sơ'); },
+    queueTab: b => { queueTab = b.dataset.v; asking = null; deskDraw(`[data-act=queueTab][data-v=${queueTab}]`); },
+    okItem: b => { const { s, it } = findItem(b.dataset.id); it.status = 'live'; it.reason = ''; keep(); deskDraw('[data-act=okItem]'); say(s.state === 'ok' ? 'Đã duyệt, món đang bán' : 'Đã duyệt món. Duyệt shop nữa thì món mới lên trang'); },
+    okShop: b => { const s = findShop(b.dataset.id); s.state = 'ok'; s.reason = ''; keep(); deskDraw('[data-act=okShop]'); say('Shop đang hoạt động'); },
+    ask: b => { asking = b.dataset.v; deskDraw('#why'); },
+    askOff: () => { const v = asking; asking = null; deskDraw(`[data-act=ask][data-v="${v}"]`); },
+    reason: b => { const t = $('#why'), v = t.value.trim(); if (!v.includes(b.dataset.v)) t.value = (v ? v.replace(/[.,]?$/, '. ') : '') + b.dataset.v; $('#e-why').textContent = ''; t.focus(); },
+    goodHide: b => { const it = desk.goods.find(i => i.id === b.dataset.id); it.status = it.status === 'live' ? 'off' : 'live'; keep(); deskDraw(`[data-act=goodHide][data-id="${it.id}"]`); },
+    goodEdit: b => { draft = { ...structuredClone(desk.goods.find(i => i.id === b.dataset.id)), catSet: true }; addStep = 1; keep(); location.hash = '#them-hang'; },
+    goodDrop: b => { const id = b.dataset.id; if (scrap !== id) { scrap = id; return deskDraw(`[data-act=goodDrop][data-id="${id}"]`); } scrap = null; desk.goods = desk.goods.filter(i => i.id !== id); if (draft.id === id) draft = blank(); keep(); deskDraw(); say('Đã xóa món đồ'); },
+    goodOff: b => { const id = b.dataset.id, t = desk.tweak[id] ??= {}; t.off = !t.off; keep(); deskDraw(`[data-act=goodOff][data-id="${id}"]`); },
+    tune: b => { const id = b.dataset.id; tuning = tuning === id ? null : id; deskDraw(tuning ? '#newPrice' : `[data-act=tune][data-id="${id}"]`); },
+    goodSize: b => { const { id, v } = b.dataset, p = byId(id), z = +v; (desk.tweak[id] ??= {}).out = p.out.includes(z) ? p.out.filter(x => x !== z) : [...p.out, z]; keep(); deskDraw(`[data-act=goodSize][data-v="${v}"]`); },
+    lineColor: b => { lineColor = +b.dataset.i; $$('[data-act=lineColor]').forEach(x => x.setAttribute('aria-pressed', x === b)); },
+    dropLine: b => { const id = b.dataset.id; if (dropLine !== id) { dropLine = id; return deskDraw(`[data-act=dropLine][data-id="${id}"]`); } dropLine = null; desk.lines = desk.lines.filter(l => l.id !== id); desk.off = desk.off.filter(x => x !== id); joinLines(); keep(); deskDraw(); say('Đã xóa ngành hàng'); },
     hide: b => { const it = store.items.find(i => i.id === b.dataset.id); it.status = it.status === 'live' ? 'off' : 'live'; keep(); redraw(); },
     editItem: b => { draft = { ...structuredClone(store.items.find(i => i.id === b.dataset.id)), catSet: true }; addStep = 1; keep(); location.hash = '#dang-mon'; },
     removeItem: b => { const id = b.dataset.id; if (dropping !== id) { dropping = id; return redraw(); } dropping = null; store.items = store.items.filter(i => i.id !== id); store.promos.sale.items = store.promos.sale.items.filter(x => x !== id); if (draft.id === id) draft = blank(); keep(); const y = scrollY; itemsPage(); scrollTo(0, y); say('Đã xóa món đồ'); },
@@ -765,9 +877,33 @@
     }
     if (e.target.id === 'sellForm') addTo(addStep + 1);
     if (e.target.id === 'regForm') regTo(reg.step + 1);
+    if (e.target.id === 'askForm') {
+      const { kind, id } = e.target.dataset, why = $('#why').value.trim();
+      if (why.length < 5) { $('#e-why').textContent = 'Ghi lý do để shop biết đường sửa.'; return $('#why').focus(); }
+      const x = kind === 'item' ? findItem(id).it : findShop(id); x.reason = why;
+      if (kind === 'item') x.status = 'back'; else x.state = x.state === 'ok' ? 'locked' : 'back';
+      asking = null; keep(); deskDraw(); say(kind === 'item' ? 'Đã trả lại, shop thấy lý do' : x.state === 'locked' ? 'Đã khóa shop' : 'Đã trả lại hồ sơ');
+    }
+    if (e.target.id === 'tuneForm') {
+      const n = digits($('#newPrice').value);
+      if (n < 10000 || n > 1e7) { $('#e-newPrice').textContent = 'Giá từ 10.000đ đến 10.000.000đ.'; return $('#newPrice').focus(); }
+      (desk.tweak[e.target.dataset.id] ??= {}).price = n; keep(); deskDraw('#newPrice'); say('Đã lưu giá mới');
+    }
+    if (e.target.id === 'feeForm') {
+      const raw = $('#feeIn').value.trim().replace(',', '.'), n = Math.round(+raw * 10) / 10;
+      if (!raw || !(n >= 0 && n <= 30)) { $('#e-fee').textContent = 'Mức phí từ 0% đến 30%.'; return $('#feeIn').focus(); }
+      desk.fee = n; keep(); deskDraw('#feeIn'); say(`Phí mới là ${feeText()}`);
+    }
+    if (e.target.id === 'lineForm') {
+      const name = $('#lineName').value.trim(), types = [...new Set($('#lineTypes').value.split(',').map(t => t.trim()).filter(Boolean))].slice(0, 6);
+      const bad = name.length < 2 ? 'Tên ngành cần ít nhất 2 chữ cái.' : [...BASE_WORLDS, ...desk.lines].some(w => plain(w.name) === plain(name)) ? 'Ngành này có rồi.' : '';
+      if (bad) { $('#e-line').textContent = bad; return $('#lineName').focus(); }
+      desk.lines.push({ id: 'n' + Date.now().toString(36), name, types, bg: LINE_COLORS[lineColor][1] }); joinLines(); keep(); deskDraw('#lineName'); say(`Đã thêm ngành ${name} vào menu`);
+    }
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'f-photos') addPhotos(e.target.files);
+    if (e.target.dataset?.line) { const id = e.target.dataset.line; desk.off = e.target.checked ? desk.off.filter(x => x !== id) : [...desk.off, id]; joinLines(); keep(); deskDraw(`[data-line="${id}"]`); }
     if (e.target.dataset?.size && !e.target.value) sizesChanged();
     if (e.target.id === 'trialItem') { trial.id = e.target.value; show('#trial', trialHtml()); $('#trialItem').focus(); }
     if (e.target.dataset?.promo) {
@@ -792,6 +928,7 @@
       else { const n = digits(box.value); store.promos[k][key] = n; box.value = amount(n); }
       promoChanged(k);
     }
+    if (e.target.id === 'newPrice') { e.target.value = amount(digits(e.target.value)); $('#e-newPrice').textContent = ''; }
     if (e.target.id === 'shopName') { store.name = e.target.value.trim() || 'Shop chưa đặt tên'; keep(); show('#barName', esc(store.name)); show('#barFace', esc(store.name[0].toUpperCase())); }
     if (e.target.dataset?.info) { const k = e.target.dataset.info; store.info[k] = e.target.value; keep(); if (k === 'phone') $('#e-phone').textContent = phoneOk(e.target.value) ? '' : 'Số điện thoại gồm 10 số, bắt đầu bằng 0.'; }
     if (e.target.dataset?.r) { const k = e.target.dataset.r; reg[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; save('reg', reg); fine(k); if (k === 'type') { openPage(); $(`[data-r=type][value=${reg.type}]`).focus(); } }

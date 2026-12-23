@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "chuse-shop",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-06",
+  "assets": {
+    "directory": "./public/",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Everything else in public/ is served without running the Worker.
+    "run_worker_first": ["/api/*", "/media/*", "/sp/*", "/sitemap.xml"]
+  },
+  // database_id is filled in after `wrangler d1 create chuse-shop`. Local runs do not need it.
+  "d1_databases": [{ "binding": "DB", "database_name": "chuse-shop", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "chuse-shop-media" }],
+  // At most this many requests a minute from one line, per Cloudflare location.
+  "ratelimits": [{ "name": "GATE", "namespace_id": "8790", "simple": { "limit": 600, "period": 60 } }],
+  "preview_urls": false,
+  // Every hour: cancel orders shops left too long, close delivered ones, pass unanswered returns to Chuse.
+  "triggers": { "crons": ["7 * * * *"] },
+  "observability": { "enabled": true }
+}

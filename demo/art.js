@@ -80,9 +80,17 @@ const basket = `<svg class="basket" viewBox="0 0 100 74" aria-hidden="true"><pat
 
 // Programmes a shop can switch on. The shop pays for them, so they only touch its own goods.
 const PROMOS = { sale: { on: false, off: 20, till: '', items: [] }, combo: { on: false, two: 5, three: 10 }, voucher: { on: false, value: 20000, min: 200000 }, ship: { on: false, min: 300000 } };
-const SAMPLE_SHOP = { name: 'Tiệm Mây', info: { phone: '0900 000 000', type: 'person', area: 'TP. Hồ Chí Minh', street: 'Địa chỉ mẫu' }, promos: { ...PROMOS, combo: { on: true, two: 5, three: 8 } }, cats: ['Đồ mùa lạnh', 'Đồ đi chơi'], items: [
+const SAMPLE_SHOP = { name: 'Tiệm Mây', state: 'ok', info: { phone: '0900 000 000', type: 'person', area: 'TP. Hồ Chí Minh', street: 'Địa chỉ mẫu' }, promos: { ...PROMOS, combo: { on: true, two: 5, three: 8 } }, cats: ['Đồ mùa lạnh', 'Đồ đi chơi'], items: [
   { id: 'shopmau1', name: 'Áo len kẻ tím', price: 185000, cat: 'Áo', own: 'Đồ mùa lạnh', note: 'Len mềm, cổ tròn, tay bo.', fabric: 'Len pha cotton', wash: 'Giặt tay', colors: [5, 3], stock: { 90: 4, 100: 6, 110: 3 }, photos: [], kind: 'knit', ok: true, status: 'live' },
   { id: 'shopmau2', name: 'Váy chấm bi đỏ', price: 149000, cat: 'Váy', own: 'Đồ đi chơi', note: 'Váy xòe, cổ sen trắng.', fabric: 'Cotton', wash: '', colors: [0], stock: { 80: 2, 90: 5, 100: 5 }, photos: [], kind: 'dress', ok: true, status: 'wait' }] };
+// Other sellers, made up, so the admin pages have something to check.
+const SAMPLE_SHOPS = [
+  { id: 'bong', name: 'Nhà Bống', state: 'ok', info: { phone: '0900 000 001', type: 'house', area: 'Đà Nẵng', street: 'Địa chỉ mẫu' }, items: [
+    { id: 'bong1', name: 'Bộ thun cộc tay', price: 119000, cat: 'Đồ bộ', note: 'Áo và quần cùng vải, mặc nhà hay đi chơi đều được.', fabric: 'Cotton pha thun', wash: 'Giặt máy, lộn trái', colors: [4, 1], stock: { 80: 6, 90: 8, 100: 8, 110: 4 }, photos: [], kind: 'set', ok: true, status: 'live' },
+    { id: 'bong2', name: 'Đồ ngủ dài tay', price: 159000, cat: 'Đồ ngủ', note: 'Vải mỏng vừa, hợp phòng máy lạnh.', fabric: 'Cotton 100%', wash: 'Giặt máy nước lạnh', colors: [1, 5], stock: { 90: 5, 100: 5, 110: 5 }, photos: [], kind: 'pj', ok: true, status: 'wait' }] },
+  { id: 'tomtep', name: 'Tôm Tép Kids', state: 'wait', info: { phone: '0900 000 002', type: 'person', area: 'Cần Thơ', street: 'Địa chỉ mẫu' }, items: [
+    { id: 'tomtep1', name: 'Áo thun in Elsa', price: 45000, cat: 'Áo', note: '', fabric: '', wash: '', colors: [4], stock: { 90: 20, 100: 20, 110: 20 }, photos: [], kind: 'tee', ok: true, status: 'wait' }] }
+];
 const TET = new Date(2027, 1, 6); // first day of the lunar new year
 
 // size (cm) -> [from, to, about age, about weight]

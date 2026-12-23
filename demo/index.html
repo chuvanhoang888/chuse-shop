@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Cormorant:wght@400;500;600&family=Paytone+One&display=swap">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <a class="skip" href="#main" data-act="skip">Tới nội dung</a>
@@ -24,10 +24,12 @@
     <input id="q" type="search" placeholder="Tìm váy, áo mưa, sơn gel" aria-label="Tìm sản phẩm và dịch vụ" autocomplete="off">
   </label>
   <a class="saleLink deskonly" href="#sale">Săn sale</a>
-  <button class="pill deskonly" data-act="feed">
+  <button class="pill deskonly" data-act="feed" aria-label="Lướt video">
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 8.5v7l5.5-3.5z" class="fill"/></svg>
-    Lướt video
+    <span>Lướt video</span>
   </button>
+  <a class="deskLink" href="#quan-tri" aria-label="Quản trị Chuse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></svg><span>Quản trị</span></a>
+  <a class="shopLink deskonly" href="#ban-hang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v8h14v-8M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/></svg><span>Bán hàng</span><b class="need" hidden></b></a>
   <button class="icon deskonly" data-act="cart" aria-label="Mở giỏ hàng">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8a3 3 0 016 0"/></svg>
     <b class="count" hidden></b>
@@ -44,6 +46,7 @@
   <nav aria-label="Chân trang">
     <span id="footWorlds"></span>
     <a href="#ban-hang">Bán cùng Chuse</a>
+    <a href="#quan-tri">Quản trị Chuse</a>
     <button data-act="feed">Lướt video</button>
     <button data-act="cart">Giỏ hàng</button>
     <button data-act="tryMenu" id="tryMenu"></button>
@@ -55,6 +58,7 @@
   <a href="#sale"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="8" cy="8" r="1.500"/></svg>Săn sale</a>
   <button data-act="feed" class="main"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 8.5v7l5.5-3.5z" class="fill"/></svg>Lướt video</button>
   <button data-act="cart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8a3 3 0 016 0"/></svg>Giỏ hàng<b class="count" hidden></b></button>
+  <a href="#ban-hang"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12v8h14v-8M3 9l2-5h14l2 5a3 3 0 01-6 0 3 3 0 01-6 0 3 3 0 01-6 0zM10 20v-5h4v5"/></svg>Bán hàng<b class="need" hidden></b></a>
 </nav>
 
 <dialog id="feed" aria-label="Lướt video"></dialog>
@@ -64,7 +68,7 @@
 <dialog id="sheet" class="sheet" aria-label="Chọn màu và size"></dialog>
 <div id="toast" popover="manual" role="status"></div>
 
-<script src="art.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<script src="art.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>
