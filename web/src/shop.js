@@ -4,7 +4,7 @@ import { LOW, risks } from '../public/risk.js';
 import { strikesOf } from './strikes.js';
 import { codesOf } from './codes.js';
 import { fullDeliver, provinceOf } from '../public/places.js';
-import { PREP, STRIKES, TRANSIT } from '../public/rules.js';
+import { PHOTOS, PREP, STRIKES, TRANSIT } from '../public/rules.js';
 import { COLORS, NO_PROMOS, SIZES, TYPES, fullPromos, promoErr } from '../public/price.js';
 
 export const shopBy = async (env, where, v) => unpackShop(await env.DB.prepare(`SELECT * FROM shops WHERE ${where} = ?`).bind(v).first());
@@ -90,7 +90,7 @@ function statusFor(s, old, next) {
 export async function saveItem(request, env, me, which) {
   const s = notLocked(await myShop(env, me, which)), b = await body(request), old = b.id ? await theItem(env, s, b.id) : null;
   const colors = [...new Set(Array.isArray(b.colors) ? b.colors : [])].filter(c => Number.isInteger(c) && c >= 0 && c < COLORS); if (!colors.length) throw bad('Chọn ít nhất một màu.');
-  const photos = Array.isArray(b.photos) ? b.photos.slice(0, 5) : [], video = b.video ? String(b.video) : '';
+  const photos = Array.isArray(b.photos) ? [...new Set(b.photos)].slice(0, PHOTOS) : [], video = b.video ? String(b.video) : '';
   if (!photos.length) throw bad('Thêm ít nhất một ảnh.');
   if (b.ok !== true) throw bad('Cần có giấy công bố hợp quy mới đăng được.');
   if (!TYPES.includes(b.cat)) throw bad('Chọn loại đồ.');
@@ -98,12 +98,13 @@ export async function saveItem(request, env, me, which) {
   if (!old && (await strikesOf(env, s.id)).reduce((n, x) => n + x.points, 0) >= STRIKES.stop) throw new Fail(403, `Shop có từ ${STRIKES.stop} điểm phạt nên tạm chưa đăng món mới được.`);
   if (!old) await limit(env, 'item:' + s.id, 200, 1440);
   const id = old?.id || uid().slice(0, 12), rows = readStock(b.stock, colors), name = text(b.name, 60, 5, 'Tên cần ít nhất 5 chữ cái.'), price = priceIn(b.price), note = text(b.note, 240), fabric = text(b.fabric, 60), wash = text(b.wash, 60);
+  const shades = JSON.stringify(Object.fromEntries(photos.filter(k => colors.includes(b.shades?.[k])).map(k => [k, b.shades[k]])));
   const prep = b.prep ? whole(b.prep, PREP.min, PREP.max, `Hàng đặt trước cần từ ${PREP.min} đến ${PREP.max} ngày.`) : 0;
   const status = statusFor(s, old, { name, price, note, fabric, wash, photos }), reason = status === 'wait' ? old?.reason || '' : '';
-  const v = [name, price, b.cat, s.cats.includes(b.own) ? b.own : '', note, fabric, wash, JSON.stringify(colors), JSON.stringify(photos), video, prep, status, reason];
+  const v = [name, price, b.cat, ['gai', 'trai'].includes(b.kid) ? b.kid : '', s.cats.includes(b.own) ? b.own : '', note, fabric, wash, JSON.stringify(colors), JSON.stringify(photos), shades, video, prep, status, reason];
   const [done] = await env.DB.batch([old
-    ? env.DB.prepare("UPDATE items SET name = ?, price = ?, cat = ?, own = ?, note = ?, fabric = ?, wash = ?, colors = ?, photos = ?, video = ?, prep = ?, status = ?, reason = ?, checked = 0 WHERE id = ? AND status = ?").bind(...v, id, old.status)
-    : env.DB.prepare('INSERT INTO items (name, price, cat, own, note, fabric, wash, colors, photos, video, prep, status, reason, id, shop_id, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...v, id, s.id, Date.now()), ...stockJobs(env, id, rows, b.was)]);
+    ? env.DB.prepare("UPDATE items SET name = ?, price = ?, cat = ?, kid = ?, own = ?, note = ?, fabric = ?, wash = ?, colors = ?, photos = ?, shades = ?, video = ?, prep = ?, status = ?, reason = ?, checked = 0 WHERE id = ? AND status = ?").bind(...v, id, old.status)
+    : env.DB.prepare('INSERT INTO items (name, price, cat, kid, own, note, fabric, wash, colors, photos, shades, video, prep, status, reason, id, shop_id, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...v, id, s.id, Date.now()), ...stockJobs(env, id, rows, b.was)]);
   if (!done.meta.changes) throw new Fail(409, 'Chuse vừa đổi trạng thái món này. Tải lại nhé.'); // an edit must not undo a takedown made meanwhile
   return one(env, id);
 }

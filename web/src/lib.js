@@ -48,5 +48,5 @@ export async function itemsOf(env, where, ...args) {
     env.DB.prepare(`SELECT k.* FROM stock k WHERE k.item_id IN (SELECT i.id ${q} ORDER BY i.created DESC LIMIT 1000)`).bind(...args)]);
   const stock = {};
   for (const k of b.results) (stock[k.item_id] ??= {})[`${k.color}-${k.size}`] = k.n;
-  return a.results.map(i => ({ id: i.id, shop: i.shop_id, name: i.name, price: i.price, cat: i.cat, own: i.own, note: i.note, fabric: i.fabric, wash: i.wash, colors: JSON.parse(i.colors), photos: JSON.parse(i.photos), video: i.video, prep: i.prep, status: i.status, reason: i.reason, checked: !!i.checked, created: i.created, stock: stock[i.id] || {} }));
+  return a.results.map(i => ({ id: i.id, shop: i.shop_id, name: i.name, price: i.price, cat: i.cat, kid: i.kid, own: i.own, note: i.note, fabric: i.fabric, wash: i.wash, colors: JSON.parse(i.colors), photos: JSON.parse(i.photos), shades: JSON.parse(i.shades), video: i.video, prep: i.prep, status: i.status, reason: i.reason, checked: !!i.checked, created: i.created, stock: stock[i.id] || {} }));
 }

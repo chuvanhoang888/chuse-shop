@@ -6,7 +6,7 @@ import { ACCEPT } from './rules.js';
 /* ---------- Notices ---------- */
 let unread = 0, last = 0;
 const bell = n => { unread = n; const b = $('.bell'); b.hidden = !S.me; const c = $('.need', b); c.hidden = !n; c.textContent = n > 99 ? '99+' : n; b.setAttribute('aria-label', n ? `Thông báo, ${n} tin mới` : 'Thông báo'); };
-const runs = () => S.hasShop || S.me?.role === 'admin', urgent = n => /^\/(ban-hang|quan-tri)\/don/.test(n.url) && /^Đơn mới|chờ shop nhận/.test(n.title); // orders a shop has to act on
+const runs = () => S.hasShop || S.me?.role === 'admin', urgent = n => /^\/(ban-hang|quan-tri)\/don/.test(n.url) && /^Đơn mới|chờ shop nhận|xin hủy/.test(n.title); // orders a shop has to act on
 export async function check() { // quiet: a failed look is simply tried again
   if (!S.me) return bell(0);
   try {
@@ -28,7 +28,7 @@ function ting() {
 }
 async function orderIn(n, count) {
   if (loud()) ting(); const box = $('#orderPop');
-  box.innerHTML = `<div><b>${count > 1 ? `${count} tin về đơn hàng` : esc(n.title)}</b><p>Nhận sớm, khách yên tâm hơn.</p></div><a class="pill dark" href="${esc(n.url)}" data-act="popOff">Xem đơn</a><button class="x" data-act="popOff" aria-label="Đóng">×</button>`;
+  box.innerHTML = `<div><b>${count > 1 ? `${count} tin về đơn hàng` : esc(n.title)}</b><p>${/xin hủy/.test(n.title) ? 'Khoan giao cho shipper, trả lời khách trước nhé.' : 'Nhận sớm, khách yên tâm hơn.'}</p></div><a class="pill dark" href="${esc(n.url)}" data-act="popOff">Xem đơn</a><button class="x" data-act="popOff" aria-label="Đóng">×</button>`;
   if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); }
   if (location.pathname === n.url && !document.activeElement?.matches('input,textarea') && !$('#refuseForm') && !$('dialog[open]')) { const y = scrollY; await nav.draw(); scrollTo(0, y); }
 }

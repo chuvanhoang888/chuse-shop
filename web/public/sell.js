@@ -1,14 +1,16 @@
 // The seller centre. A shop owner opens it at /ban-hang; admins run Chuse's own goods with the same pages at /quan-tri.
-import { S, $, acts, amount, api, busy, dayText, digits, esc, feeText, field, fine, flag, forms, inputs, load, main, media, money, nav, phoneOk, plain, refocus, refresh, save, say, sendFile, show, when } from './core.js';
+import { S, $, acts, amount, api, busy, closeBtn, dayText, digits, esc, feeText, field, fine, flag, forms, inputs, load, main, media, money, nav, phoneOk, plain, refocus, refresh, save, say, sendFile, sheet, show, when } from './core.js';
 import { SIZES, TYPES, cut, dayKey, fullPromos, promoErr, promoOn } from './price.js';
 import { risks } from './risk.js';
-import { ASKED, HANDOVER, PREP, STRIKES, TRANSIT } from './rules.js';
+import { cutOut, packed } from './cutout.js';
+import { ASKED, HANDOVER, PHOTOS, PREP, STRIKES, TRANSIT, isCut } from './rules.js';
 import { PROVINCES, eta, provinceOf, span } from './places.js';
 import { PALETTE } from './art.js';
+import { KID } from './find.js';
 import { STATE, orderLines } from './cart.js';
 import { promoSay } from './shop.js';
 import { chatPage, fillPush, pushBox } from './talk.js';
-import { openRet, sellerAfter, sellerMoney, sellerReviews, strikesHtml } from './after.js';
+import { asking, openRet, sellerAfter, sellerMoney, sellerReviews, strikesHtml } from './after.js';
 
 export const B = { base: '/ban-hang', q: '', shop: null, items: [], shell: null, strikes: [], codes: [] }; // whose goods are on the bench
 const STATUS = { wait: 'Chuse đang xem', live: 'Đang bán', off: 'Đang ẩn', back: 'Bị gỡ' };
@@ -101,10 +103,13 @@ const stockGrid = (colors, stock, who) => colors.map(c => `<fieldset class="stoc
 
 /* ---------- Posting and editing one item ---------- */
 let d = null, up = []; // up: files still on their way
-const EMPTY = { id: '', name: '', price: 0, cat: '', own: '', note: '', fabric: '', wash: '', colors: [], photos: [], video: '', prep: 0, stock: {}, ok: false };
+const EMPTY = { id: '', name: '', price: 0, cat: '', kid: '', own: '', note: '', fabric: '', wash: '', colors: [], photos: [], shades: {}, video: '', prep: 0, stock: {}, ok: false };
 const draftKey = () => 'draft.' + B.shop.id, keep = () => { if (!d.id) save(draftKey(), d); };
-const guess = n => { const p = ' ' + plain(n) + ' '; return / (vay|dam) /.test(p) ? 'Váy' : / (do ngu|pijama|pyjama) /.test(p) ? 'Đồ ngủ' : / (bo|set|yem) /.test(p) ? 'Đồ bộ' : / (quan|short|legging) /.test(p) ? 'Quần' : / (ao|khoac|hoodie|len) /.test(p) ? 'Áo' : ''; };
-const shotsHtml = () => d.photos.map((k, i) => `<div><img src="${media(k)}" alt="Ảnh ${i + 1}">${i ? `<button type="button" data-act="cover" data-i="${i}">Làm bìa</button>` : '<span>Ảnh bìa</span>'}<button type="button" class="x" data-act="dropShot" data-i="${i}" aria-label="Bỏ ảnh ${i + 1}">×</button></div>`).join('') + up.filter(u => u.kind === 'photo').map(u => `<div class="going"><progress max="100" value="${u.pct}" data-up="${u.id}"></progress></div>`).join('') + (d.photos.length + up.filter(u => u.kind === 'photo').length < 5 ? '<label class="addShot"><b aria-hidden="true">+</b>Thêm ảnh<input id="f-photos" type="file" accept="image/*" multiple></label>' : '');
+const guess = n => { const p = ' ' + plain(n) + ' '; return / ao dai (?!tay)/.test(p) ? 'Áo dài' : / (vay|dam) /.test(p) ? 'Váy' : / (do ngu|pijama|pyjama) /.test(p) ? 'Đồ ngủ' : / (bo|set|yem) /.test(p) ? 'Đồ bộ' : / (quan|short|legging) /.test(p) ? 'Quần' : / (ao|khoac|hoodie|len) /.test(p) ? 'Áo' : ''; };
+const sent = () => d.photos.length + up.filter(u => u.kind === 'photo').length;
+const shotsHtml = () => d.photos.map((k, i) => `<div class="shot"><div style="background:${PALETTE[d.shades[k] ?? d.colors[0] ?? 4][3]}"><img src="${media(k)}" alt="Ảnh ${i + 1}">${i ? `<button type="button" data-act="cover" data-i="${i}">Làm bìa</button>` : '<span>Ảnh bìa</span>'}<button type="button" class="x" data-act="dropShot" data-i="${i}" aria-label="Bỏ ảnh ${i + 1}">×</button></div>${d.colors.length > 1 ? `<select data-shade="${k}" aria-label="Màu trong ảnh ${i + 1}"><option value="">Mọi màu</option>${d.colors.map(c => `<option value="${c}" ${d.shades[k] === c ? 'selected' : ''}>${PALETTE[c][0]}</option>`).join('')}</select>` : ''}${d.raws?.[k] ? `<button type="button" class="cutBtn" data-act="uncut" data-id="${k}">Ảnh gốc</button>` : isCut(k) ? '' : `<button type="button" class="cutBtn" data-act="cut" data-id="${k}">Tách nền</button>`}</div>`).join('') + up.filter(u => u.kind === 'photo').map(u => `<div class="going"><progress max="100" value="${u.pct}" data-up="${u.id}"></progress></div>`).join('') + (sent() < PHOTOS ? '<label class="addShot"><b aria-hidden="true">+</b>Thêm ảnh<input id="f-photos" type="file" accept="image/*" multiple></label>' : '');
+const shadeSay = () => { const bare = d.colors.filter(c => !Object.values(d.shades).includes(c)).map(c => PALETTE[c][0]); return d.colors.length < 2 || !d.photos.length ? '' : bare.length ? `Chọn màu dưới mỗi ảnh, khách bấm màu nào hiện ảnh đó. Chưa có ảnh riêng: ${bare.join(', ')}.` : 'Màu nào cũng có ảnh riêng rồi.'; };
+const drawShots = () => { show('#shots', shotsHtml()); show('#shadeSay', shadeSay()); };
 const clipHtml = () => { const u = up.find(u => u.kind === 'video'); return u ? `<div class="clipUp"><b>Đang tải video</b><progress max="100" value="${u.pct}" data-up="${u.id}"></progress><small>Đừng đóng trang này.</small></div>` : d.video ? `<div class="clipOk"><video src="${media(d.video)}" controls muted playsinline preload="metadata"></video><button type="button" class="pill" data-act="dropClip">Bỏ video</button></div>` : '<label class="addShot wideShot"><b aria-hidden="true">+</b>Thêm video quay dọc<input id="f-video" type="file" accept="video/mp4,video/quicktime,video/webm"></label>'; };
 const colorsHtml = () => PALETTE.map((p, i) => `<button type="button" data-act="ink" data-i="${i}" aria-pressed="${d.colors.includes(i)}"><i style="background:${p[1]}"></i>${p[0]}</button>`).join('');
 const stockHtml = () => d.colors.length ? stockGrid(d.colors, d.stock, 'd') : '<p class="hint">Chọn màu trước, rồi ghi số cái cho từng size.</p>';
@@ -120,10 +125,11 @@ function formPage(id) {
   }
   const sel = (f, list) => `<select id="f-${f}" data-f="${f}">${list.map(([v, t]) => `<option value="${esc(v)}" ${v === d[f] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`, input = (f, more) => `<input id="f-${f}" data-f="${f}" value="${esc(d[f])}" ${more}>`;
   B.shell(own() ? '/hang' : '', `<div class="sell"><form id="itemForm" class="stack" novalidate><h2>${id ? 'Sửa món' : 'Đăng món mới'}</h2>
-      <div class="fld" data-err="photos"><b>Ảnh, tối đa 5</b><div class="shots" id="shots">${shotsHtml()}</div><small>Ảnh tự cắt vuông và thu nhỏ. Chụp nơi đủ sáng, nền trơn.</small><p class="err" id="e-photos"></p></div>
+      <div class="fld" data-err="photos"><b>Ảnh, tối đa ${PHOTOS}</b><div class="shots" id="shots">${shotsHtml()}</div><small>Ảnh tự cắt vuông và thu nhỏ. Chụp nơi đủ sáng, nền trơn. Nên có mặt trước, mặt sau, chất vải và ảnh bé mặc. Ảnh bìa tách nền nhìn gọn hơn, ảnh chất vải thì nên để nguyên.</small><p class="hint" id="shadeSay" aria-live="polite">${shadeSay()}</p><p class="err" id="e-photos"></p></div>
       <div class="fld"><b>Video, nếu có</b><div id="clip">${clipHtml()}</div><small>MP4 hoặc MOV, tối đa 60 MB, chừng 15–30 giây. Video sẽ vào phần Lướt video.</small></div>
       ${field('name', 'Tên món', input('name', 'maxlength="60" placeholder="Váy cổ sen hoa nhí"'))}
       <div class="two">${field('price', 'Giá bán', `<input id="f-price" data-f="price" inputmode="numeric" value="${amount(d.price)}" placeholder="159.000">`, `<span id="gets">${getsHtml()}</span>`)}${field('cat', 'Loại đồ', sel('cat', [['', 'Chọn loại'], ...TYPES.map(t => [t, t])]))}</div>
+      ${field('kid', 'Dành cho', sel('kid', [['', 'Cả bé trai và bé gái'], ...Object.entries(KID)]))}
       <div class="fld" data-err="colors"><b>Màu đang có</b><div class="chips inks" id="inks">${colorsHtml()}</div><p class="err" id="e-colors"></p></div>
       <div class="fld" data-err="stock"><b>Số cái theo size</b><small>Bỏ trống size không bán. Size là chiều cao của bé tính bằng cm.</small><div id="stock">${stockHtml()}</div><p class="err" id="e-stock"></p></div>
       <div id="prepBox" class="stack">${prepHtml()}</div>
@@ -138,16 +144,22 @@ const preview = () => { show('#preview', previewHtml()); show('#risk', riskHtml(
 async function take(kind, files) { // keeps going when one file fails, and tells which
   const mine = d;
   for (const f of files) {
-    const u = { id: Math.random().toString(36).slice(2), kind, pct: 0 }; up.push(u); const draw = () => { if (d !== mine) return; show('#shots', shotsHtml()); show('#clip', clipHtml()); preview(); }; draw();
+    const u = { id: Math.random().toString(36).slice(2), kind, pct: 0 }; up.push(u); const draw = () => { if (d !== mine) return; drawShots(); show('#clip', clipHtml()); preview(); }; draw();
     try { const k = await sendFile(kind, f, p => { u.pct = p; const bar = $(`[data-up="${u.id}"]`); if (bar) bar.value = p; }); kind === 'video' ? mine.video = k : mine.photos.push(k); fine('photos'); } catch (e) { say(e.message); }
     up = up.filter(x => x !== u); if (d === mine) keep(); draw();
   }
 }
+let trial = null; // the cut-out being looked at, not yet part of the item
+function swap(old, now) { d.photos[d.photos.indexOf(old)] = now; if (old in d.shades) { d.shades[now] = d.shades[old]; delete d.shades[old]; } keep(); drawShots(); preview(); $(`.cutBtn[data-id="${now}"]`)?.focus({ preventScroll: true }); }
 Object.assign(acts, {
-  dropShot: b => { d.photos.splice(b.dataset.i, 1); keep(); show('#shots', shotsHtml()); preview(); },
-  cover: b => { d.photos.unshift(...d.photos.splice(b.dataset.i, 1)); keep(); show('#shots', shotsHtml()); preview(); },
+  cut: b => busy(b, async () => { const mine = d, key = b.dataset.id, r = await cutOut(key); if (d !== mine || !d.photos.includes(key) || sheet.open || !b.isConnected && !$('#shots')) return; trial = { ...r, key, mine };
+    sheet.className = 'sheet'; sheet.innerHTML = closeBtn + `<h2>Xem ảnh đã tách nền</h2><div class="cutPair"><figure><img src="${media(key)}" alt="Ảnh gốc"><figcaption>Ảnh gốc</figcaption></figure><figure><div id="cutNew" role="img" aria-label="Ảnh đã tách nền" style="background:${PALETTE[d.shades[key] ?? d.colors[0] ?? 4][3]}"></div><figcaption>Đã tách nền</figcaption></figure></div><p class="hint">${r.good ? 'Xem kỹ viền áo, ren và quai trước khi dùng.' : 'Đây là bản tách nhanh, hợp với nền trơn. Xem kỹ viền áo, thấy lẹm thì giữ ảnh gốc.'}</p><div class="sendRow"><button class="btn" data-act="useCut">Dùng ảnh này</button><button class="pill" data-act="close">Giữ ảnh gốc</button></div>`; $('#cutNew').append(r.c); sheet.showModal(); }),
+  useCut: b => busy(b, async () => { const t = trial, k = await sendFile('photo', await packed(t.c), null, 'media', true); sheet.close(); if (d !== t.mine || !d.photos.includes(t.key)) return; (d.raws ??= {})[k] = t.key; swap(t.key, k); say('Đã tách nền'); }),
+  uncut: b => { const k = b.dataset.id, raw = d.raws[k]; delete d.raws[k]; swap(k, raw); say('Đã trả lại ảnh gốc'); },
+  dropShot: b => { delete d.shades[d.photos.splice(b.dataset.i, 1)[0]]; keep(); drawShots(); preview(); },
+  cover: b => { d.photos.unshift(...d.photos.splice(b.dataset.i, 1)); keep(); drawShots(); preview(); },
   dropClip: () => { d.video = ''; keep(); show('#clip', clipHtml()); },
-  ink: b => { const c = +b.dataset.i; if (d.colors.includes(c)) { d.colors = d.colors.filter(x => x !== c); for (const k in d.stock) if (k.startsWith(c + '-')) delete d.stock[k]; } else d.colors.push(c); fine('colors'); keep(); show('#inks', colorsHtml()); show('#stock', stockHtml()); preview(); refocus(b); }
+  ink: b => { const c = +b.dataset.i; if (d.colors.includes(c)) { d.colors = d.colors.filter(x => x !== c); for (const k in d.stock) if (k.startsWith(c + '-')) delete d.stock[k]; for (const k in d.shades) if (d.shades[k] === c) delete d.shades[k]; } else d.colors.push(c); fine('colors'); keep(); show('#inks', colorsHtml()); show('#stock', stockHtml()); drawShots(); preview(); refocus(b); }
 });
 forms.itemForm = (f, b) => {
   if (up.length) return say('Chờ ảnh và video tải lên xong nhé');
@@ -162,17 +174,17 @@ async function ordersPage() {
   B.shell('/don', '<p class="loading">Đang tải đơn…</p>'); const at = location.pathname;
   try { orders = (await api('GET', 'sold' + B.q)).orders; } catch (e) { return failed(e); }
   if (location.pathname !== at) return;
-  if (!orders.some(IN(oOnly))) oOnly = orders.some(o => o.state === 'new') ? 'new' : 'all'; drawOrders();
+  if (orders.some(asking)) oOnly = 'ask'; else if (!orders.some(IN(oOnly))) oOnly = orders.some(o => o.state === 'new') ? 'new' : 'all'; drawOrders();
 }
-const IN = k => o => k === 'all' || (k === 'ret' ? openRet(o) : o.state === k);
+const IN = k => o => k === 'all' || (k === 'ask' ? asking(o) : k === 'ret' ? openRet(o) : o.state === k);
 function drawOrders() {
   const list = orders.filter(IN(oOnly));
-  B.shell('/don', `<section class="band orders"><div class="bandHead"><h2>Đơn hàng</h2><button class="pill" data-act="again">Tải lại</button></div><div class="chips" role="group" aria-label="Lọc đơn">${[['all', 'Tất cả'], ['ret', 'Cần xử trả hàng'], ...Object.entries(STATE)].map(([k, t]) => [k, t, orders.filter(IN(k)).length]).filter(x => x[2] || x[0] === 'all').map(([k, t, n]) => `<button data-act="oOnly" data-v="${k}" aria-pressed="${k === oOnly}">${t} ${n}</button>`).join('')}</div>
+  B.shell('/don', `<section class="band orders"><div class="bandHead"><h2>Đơn hàng</h2><button class="pill" data-act="again">Tải lại</button></div><div class="chips" role="group" aria-label="Lọc đơn">${[['all', 'Tất cả'], ['ask', 'Khách xin hủy'], ['ret', 'Cần xử trả hàng'], ...Object.entries(STATE)].map(([k, t]) => [k, t, orders.filter(IN(k)).length]).filter(x => x[2] || x[0] === 'all').map(([k, t, n]) => `<button data-act="oOnly" data-v="${k}" aria-pressed="${k === oOnly}">${t} ${n}</button>`).join('')}</div>
     ${list.map(o => `<article class="order"><header><div><h3>Đơn ${o.code}</h3><p>${when(o.created)}</p></div><span class="state ${o.state === 'done' ? 'live' : ['cancelled', 'returned'].includes(o.state) ? 'back' : 'wait'}">${STATE[o.state]}</span></header>
       <p><b>${esc(o.name)}</b>, <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a><br>${esc(o.street)}, ${esc(o.area)}</p>${o.note ? `<p class="note">${esc(o.note)}</p>` : ''}${o.reason ? `<p class="err">${esc(o.reason)}</p>` : ''}${orderLines(o)}${sellerAfter(o)}
       <div class="total"><span>Thu của khách</span><b>${money(o.total)}</b></div><small>Tiền hàng ${money(o.goods - o.cut)}, ship ${money(o.ship)}${o.fee ? `, phí Chuse ${money(o.fee)}` : ''}</small>
       ${refuse === o.id ? `<form id="refuseForm" class="stack" data-id="${o.id}">${field('why', 'Lý do hủy, khách sẽ thấy', '<input id="f-why" maxlength="200" placeholder="Hết size này, shop xin lỗi">', B.shop.id === 'chuse' ? '' : `Shop tự hủy bị ${STRIKES.cancel} điểm phạt. Khách nhờ hủy thì ghi “${ASKED}”.`)}<div class="sendRow"><button class="btn">Hủy đơn</button><button type="button" class="pill" data-act="refuse" data-id="${o.id}">Thôi</button></div></form>`
-        : NEXT[o.state] ? `<div class="doing"><button class="ok" data-act="move" data-id="${o.id}" data-v="${NEXT[o.state][0]}">${NEXT[o.state][1]}</button>${o.state === 'shipping' ? `<button data-act="move" data-id="${o.id}" data-v="returned">Khách không nhận</button>` : `<button data-act="refuse" data-id="${o.id}">Hủy đơn</button>`}</div>` : ''}</article>`).join('') || '<p class="gap">Chưa có đơn nào ở mục này.</p>'}</section>`);
+        : NEXT[o.state] && !asking(o) ? `<div class="doing"><button class="ok" data-act="move" data-id="${o.id}" data-v="${NEXT[o.state][0]}">${NEXT[o.state][1]}</button>${o.state === 'shipping' ? `<button data-act="move" data-id="${o.id}" data-v="returned">Khách không nhận</button>` : `<button data-act="refuse" data-id="${o.id}">Hủy đơn</button>`}</div>` : ''}</article>`).join('') || '<p class="gap">Chưa có đơn nào ở mục này.</p>'}</section>`);
 }
 const moved = async (id, state, reason) => { try { Object.assign(orders.find(o => o.id === id), await api('POST', `sold/${id}${B.q}`, { state, reason })); refuse = null; refresh().then(nav.badges); drawOrders(); say(`Đơn chuyển sang: ${STATE[state]}`); } catch (e) { if (e.status === 409) ordersPage(); throw e; } };
 Object.assign(acts, {
@@ -217,7 +229,8 @@ forms.promoForm = (f, b) => { for (const k in PROMO) if (pr[k].on && promoErr[k]
 
 inputs.push(e => {
   const t = e.target, x = t.dataset;
-  if (t.id === 'f-photos') { const n = 5 - d.photos.length - up.filter(u => u.kind === 'photo').length, files = [...t.files]; if (files.length > n) say(`Chỉ thêm được ${n} ảnh nữa`); return take('photo', files.slice(0, n)); }
+  if (t.id === 'f-photos') { const n = PHOTOS - sent(), files = [...t.files]; if (files.length > n) say(`Chỉ thêm được ${n} ảnh nữa`); return take('photo', files.slice(0, n)); }
+  if (x.shade) { if (t.value === '') delete d.shades[x.shade]; else d.shades[x.shade] = +t.value; keep(); return show('#shadeSay', shadeSay()); }
   if (t.id === 'f-video' && t.files[0]) return take('video', [t.files[0]]);
   if (t.id === 'f-docs') return (async () => { const mine = reg, files = [...t.files].slice(0, 8 - reg.docs.length); docUp++; show('#docs', docsHtml()); for (const f of files) try { mine.docs.push(await sendFile('doc', f)); fine('docs'); } catch (err) { say(err.message); } docUp--; if (reg === mine) { keepReg(); show('#docs', docsHtml()); } })();
   if (t.form?.id === 'regForm' && t.name) { reg[t.name] = t.value; keepReg(); if (t.name === 'type') show('#docWant', KINDS[reg.type][2]); }

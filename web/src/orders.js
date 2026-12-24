@@ -3,7 +3,7 @@ import { myShop } from './shop.js';
 import { tell, tellShop } from './notify.js';
 import { upload } from './media.js';
 import { strike } from './strikes.js';
-import { ASKED, STRIKES } from '../public/rules.js';
+import { ASKED, STRIKES, WHY_CANCEL, photoFor } from '../public/rules.js';
 import { eta, isNear, prepOf } from '../public/places.js';
 import { findCode } from './codes.js';
 import { DAILY, DAILY_MIN, account, dayKey, fullPromos, money, priceOf } from '../public/price.js';
@@ -56,7 +56,7 @@ export async function place(request, env, me) {
       .bind(oid, grp, code(), id, me?.id ?? null, to.name, to.phone, to.area, to.street, to.note, a.sum, a.sum - a.goods, a.ship, a.total, id === 'chuse' ? 0 : Math.round(a.goods * conf.fee / 100), a.voucherKind === 'day' ? a.voucherId : null, promo, prep, ...due, now, now));
     for (const l of own) jobs.push(
       env.DB.prepare('UPDATE stock SET n = n - ? WHERE item_id = ? AND color = ? AND size = ?').bind(l.n, l.id, l.color, l.size),
-      env.DB.prepare('INSERT INTO order_lines (order_id, item_id, name, photo, color, size, n, price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(oid, l.id, l.item.name, l.item.photos[0] || '', l.color, l.size, l.n, priceOf(l.item, promos)));
+      env.DB.prepare('INSERT INTO order_lines (order_id, item_id, name, photo, color, size, n, price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(oid, l.id, l.item.name, l.item.photos[photoFor(l.item, l.color)] || '', l.color, l.size, l.n, priceOf(l.item, promos)));
   }
   // The buyer agreed to one number. If anything moved since, show the new one instead of charging it.
   if (b.expected !== total) throw new Fail(409, 'Giá vừa thay đổi. Xem lại tổng tiền rồi đặt nhé.', { code: 'price', total });
@@ -99,7 +99,7 @@ export async function move(env, o, to, reason) {
   // Both statements check the old state inside one transaction, so stock can only come back once.
   if (back) jobs.push(env.DB.prepare('UPDATE stock SET n = n + (SELECT SUM(l.n) FROM order_lines l WHERE l.order_id = ?1 AND l.item_id = stock.item_id AND l.color = stock.color AND l.size = stock.size) WHERE EXISTS (SELECT 1 FROM order_lines l WHERE l.order_id = ?1 AND l.item_id = stock.item_id AND l.color = stock.color AND l.size = stock.size) AND (SELECT state FROM orders WHERE id = ?1) = ?2').bind(o.id, o.state));
   if (back && o.promo) jobs.push(env.DB.prepare('UPDATE codes SET rest = rest + 1 WHERE code = ? AND (SELECT state FROM orders WHERE id = ?) = ?').bind(o.promo, o.id, o.state));
-  jobs.push(env.DB.prepare(`UPDATE orders SET state = ?, reason = ?, updated = ?${back ? ", voucher_id = NULL, promo = ''" : ''} WHERE id = ? AND state = ?`).bind(to, reason, Date.now(), o.id, o.state));
+  jobs.push(env.DB.prepare(`UPDATE orders SET state = ?, reason = ?, updated = ?${back ? ", voucher_id = NULL, promo = ''" : ''} WHERE id = ? AND state = ?${to === 'shipping' ? " AND ask <> 'ask'" : ''}`).bind(to, reason, Date.now(), o.id, o.state));
   const r = await env.DB.batch(jobs);
   if (!r.at(-1).meta.changes) throw new Fail(409, 'Đơn đã đổi trạng thái. Tải lại nhé.');
   if (to === 'cancelled' && reason === 'Khách hủy') await tellShop(env, o.shop_id, 'order:' + o.id, `Khách hủy đơn ${o.code}`, '/don');
@@ -109,15 +109,38 @@ export async function move(env, o, to, reason) {
 export async function sellerMove(request, env, me, which, id) {
   const s = await myShop(env, me, which), b = await body(request), o = await env.DB.prepare('SELECT * FROM orders WHERE id = ? AND shop_id = ?').bind(id, s.id).first();
   if (!o) throw new Fail(404, 'Không tìm thấy đơn này.');
+  if (b.state === 'shipping' && o.ask === 'ask') throw new Fail(409, 'Khách đang xin hủy đơn này. Trả lời khách trước nhé.');
   const why = b.state === 'cancelled' ? text(b.reason, 200, 5, 'Ghi lý do để khách biết.') : '', r = await move(env, o, b.state, why);
-  if (b.state === 'cancelled' && !why.startsWith(ASKED)) await strike(env, s.id, STRIKES.cancel, `Shop hủy đơn ${o.code}`);
+  if (b.state === 'cancelled' && o.ask !== 'ask' && !why.startsWith(ASKED)) await strike(env, s.id, STRIKES.cancel, `Shop hủy đơn ${o.code}`);
   return r;
 }
 export async function buyerCancel(request, env, grp) {
   const b = await body(request), o = UUID.test(grp) && await env.DB.prepare('SELECT * FROM orders WHERE id = ? AND grp = ?').bind(String(b.id), grp).first();
   if (!o) throw new Fail(404, 'Không tìm thấy đơn này.');
-  if (o.state !== 'new') throw new Fail(409, 'Shop đã nhận đơn. Gọi shop để hủy giúp bạn nhé.');
+  if (o.state !== 'new') throw new Fail(409, 'Shop đã nhận đơn. Tải lại trang rồi bấm Xin hủy đơn nhé.');
   return move(env, o, 'cancelled', 'Khách hủy');
+}
+
+// Once the shop is packing, the buyer can only ask. The shop answers, or the hourly job cancels for them.
+export async function askCancel(request, env, grp) {
+  const b = await body(request), o = UUID.test(grp) && await env.DB.prepare('SELECT * FROM orders WHERE id = ? AND grp = ?').bind(String(b.id), grp).first();
+  if (!o) throw new Fail(404, 'Không tìm thấy đơn này.');
+  if (!WHY_CANCEL.includes(b.reason)) throw bad('Chọn một lý do.');
+  const r = await env.DB.prepare("UPDATE orders SET ask = 'ask', ask_why = ?, ask_at = ? WHERE id = ? AND state = 'packing' AND ask = ''").bind(b.reason, Date.now(), o.id).run();
+  if (!r.meta.changes) throw new Fail(409, o.ask ? 'Bạn đã xin hủy đơn này rồi.' : 'Đơn đã đổi trạng thái. Tải lại nhé.');
+  await tellShop(env, o.shop_id, 'order:' + o.id, `Khách xin hủy đơn ${o.code}`, '/don');
+  return json({ ask: 'ask' });
+}
+export async function answerCancel(request, env, me, which, id) {
+  const s = await myShop(env, me, which), b = await body(request), o = await env.DB.prepare('SELECT * FROM orders WHERE id = ? AND shop_id = ?').bind(id, s.id).first();
+  if (!o) throw new Fail(404, 'Không tìm thấy đơn này.');
+  if (o.state !== 'packing' || o.ask !== 'ask') throw new Fail(409, 'Yêu cầu này đã xử xong. Tải lại nhé.');
+  if (b.ok === true) return move(env, o, 'cancelled', ASKED);
+  const why = text(b.reason, 200, 5, 'Ghi lý do để khách biết.');
+  const r = await env.DB.prepare("UPDATE orders SET ask = 'no', ask_answer = ? WHERE id = ? AND state = 'packing' AND ask = 'ask'").bind(why, o.id).run();
+  if (!r.meta.changes) throw new Fail(409, 'Yêu cầu này đã xử xong. Tải lại nhé.');
+  if (o.user_id) await tell(env, [o.user_id], 'order:' + o.id, `Shop chưa đồng ý hủy đơn ${o.code}`, '/don/' + o.grp);
+  return json({ ask: 'no', ask_answer: why });
 }
 
 /* ---------- Daily voucher: one a day, bigger each day in a row. Needs an account, or people could farm it ---------- */

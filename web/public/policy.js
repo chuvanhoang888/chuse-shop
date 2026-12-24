@@ -1,11 +1,11 @@
 // Rules of the site in plain words. Every number comes from the code that enforces it.
 import { S, esc, feeText, main, money } from './core.js';
-import { ACCEPT, ANSWER, AUTO_DONE, HANDOVER, PREP, RETURN, REVIEW, STRIKES } from './rules.js';
+import { ACCEPT, ANSWER, ASK_CANCEL, AUTO_DONE, HANDOVER, PREP, RETURN, REVIEW, STRIKES } from './rules.js';
 const list = a => `<ul>${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
 export function policyPage() {
   const c = S.settings;
   main.innerHTML = `<section class="band policy"><h1>Chính sách của Chuse</h1>
-    <h2>Đặt hàng và giao hàng</h2>${list(['Không cần tài khoản. Trả tiền mặt cho shipper khi nhận hàng.', `Phí ship ${money(c.ship)} cho mỗi shop gửi, trừ khi shop đang freeship.`, `Shop nhận đơn trong ${ACCEPT} ngày và giao cho shipper trong ${HANDOVER} ngày. Hàng đặt trước cần ${PREP.min} đến ${PREP.max} ngày, có ghi rõ ở trang sản phẩm. Quá hạn thì đơn tự hủy, bạn không mất gì.`, 'Hủy được khi shop chưa nhận đơn. Sau đó thì gọi hoặc nhắn shop.', `Đơn đang giao tự hoàn thành sau ${AUTO_DONE} ngày nếu bạn không bấm “Đã nhận được hàng”.`])}
+    <h2>Đặt hàng và giao hàng</h2>${list(['Không cần tài khoản. Trả tiền mặt cho shipper khi nhận hàng.', `Phí ship ${money(c.ship)} cho mỗi shop gửi, trừ khi shop đang freeship.`, `Shop nhận đơn trong ${ACCEPT} ngày và giao cho shipper trong ${HANDOVER} ngày. Hàng đặt trước cần ${PREP.min} đến ${PREP.max} ngày, có ghi rõ ở trang sản phẩm. Quá hạn thì đơn tự hủy, bạn không mất gì.`, `Shop chưa nhận đơn thì bạn tự hủy được. Shop đang gói thì bấm “Xin hủy đơn”; shop không trả lời trong ${ASK_CANCEL * 24} giờ thì đơn tự hủy.`, `Đơn đang giao tự hoàn thành sau ${AUTO_DONE} ngày nếu bạn không bấm “Đã nhận được hàng”.`])}
     <h2>Voucher</h2>${list(['Mỗi gói hàng dùng một voucher, cộng thêm được freeship. Chuse chọn sẵn cái lợi nhất, bạn đổi được khi đặt hàng.', 'Voucher của shop nào dùng cho hàng của shop đó. Mỗi mã dùng một lần cho một người.', 'Đơn bị hủy trước khi giao xong thì voucher được trả lại, dùng tiếp nếu còn hạn.'])}
     <h2>Trả hàng, hoàn tiền</h2>${list([`Gửi yêu cầu trong ${RETURN} ngày từ lúc nhận hàng, ở trang đơn hàng. Có ảnh thì xử nhanh hơn.`, `Shop trả lời trong ${ANSWER} ngày. Shop im lặng hoặc từ chối mà bạn không đồng ý thì Chuse xem và quyết định.`, 'Được trả hàng thì shop hẹn lấy hàng về và chuyển khoản hoàn tiền cho bạn. Chuse không giữ tiền của đơn.'])}
     <h2>Đánh giá</h2>${list([`Chỉ người đã nhận hàng mới đánh giá được, trong ${REVIEW} ngày, sửa một lần.`, 'Shop trả lời được nhưng không xóa được. Chuse ẩn đánh giá tục tĩu, lộ thông tin cá nhân hoặc không nói về món hàng.'])}

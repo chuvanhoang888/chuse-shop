@@ -1,9 +1,10 @@
 // Cart, checkout, orders and the account page.
-import { S, $, $$, acts, api, busy, byId, cartBox, closeBtn, esc, flag, forms, inputs, calm, left, load, main, media, money, nav, phoneOk, pic, price, priceHtml, refresh, save, say, show, field, tint, when } from './core.js';
+import { S, $, $$, acts, api, busy, byId, cartBox, closeBtn, esc, flag, forms, inputs, calm, left, load, main, media, money, nav, phoneOk, picIn, price, priceHtml, refresh, save, say, show, field, tint, when } from './core.js';
 import { account } from './price.js';
 import { PALETTE, basket, duck } from './art.js';
 import { extras, forgetSpent, hooks, pickOf, placed, refused, vouRow } from './vouchers.js';
 import { buyerAfter } from './after.js';
+import { ASKED } from './rules.js';
 import { PROVINCES, eta, isNear, prepOf, provinceOf, span } from './places.js';
 
 let cart = load('cart', []);
@@ -41,7 +42,7 @@ const short = l => left(l.item, l.color, l.size) < l.n;
 function drawCart() {
   const parts = bill(), stuck = parts.some(a => a.lines.some(short));
   const line = l => { const i = l.item, at = cart.indexOf(l.line), room = left(i, l.color, l.size);
-    return `<li><div class="thumb" style="background:${tint(i, l.color)}">${pic(i)}</div><div><h3>${esc(i.name)}</h3><p>${PALETTE[l.color][0]}, size ${l.size}</p><b>${priceHtml(i)}</b>${room < l.n ? `<p class="err">${room ? `Chỉ còn ${room} cái` : 'Vừa hết hàng, bỏ ra nhé'}</p>` : ''}</div><div class="qty"><button data-act="less" data-i="${at}" aria-label="Bớt một ${esc(i.name)}">−</button><span>${l.n}</span><button data-act="more" data-i="${at}" ${l.n >= Math.min(room, 99) ? 'disabled' : ''} aria-label="Thêm một ${esc(i.name)}">+</button></div></li>`; };
+    return `<li><div class="thumb" style="background:${tint(i, l.color)}">${picIn(i, l.color)}</div><div><h3>${esc(i.name)}</h3><p>${PALETTE[l.color][0]}, size ${l.size}</p><b>${priceHtml(i)}</b>${room < l.n ? `<p class="err">${room ? `Chỉ còn ${room} cái` : 'Vừa hết hàng, bỏ ra nhé'}</p>` : ''}</div><div class="qty"><button data-act="less" data-i="${at}" aria-label="Bớt một ${esc(i.name)}">−</button><span>${l.n}</span><button data-act="more" data-i="${at}" ${l.n >= Math.min(room, 99) ? 'disabled' : ''} aria-label="Thêm một ${esc(i.name)}">+</button></div></li>`; };
   cartBox.innerHTML = closeBtn + '<h2>Giỏ hàng</h2>' + (parts.length ? `${parts.map(a => `<section class="parcel">${parts.length > 1 || a.id !== 'chuse' ? `<h3 class="seller">${esc(a.name)} gửi</h3>` : ''}<ul class="items">${a.lines.map(line).join('')}</ul>
       <div class="ship">${a.free ? `<span>${a.need > 0 ? `Thêm ${money(a.need)} nữa để được freeship` : 'Đã được freeship'}</span><div><i style="width:${Math.max(4, Math.min(100, (a.free - a.need) / a.free * 100))}%"></i></div>` : ''}${a.next ? `<span>Thêm một món không sale để giảm ${a.next}%</span>` : ''}</div>${vouRow(a)}${sums(a)}</section>`).join('')}
       ${totals(parts)}<button class="btn wide" data-act="checkout" ${stuck ? 'disabled' : ''}>${stuck ? 'Sửa món thiếu hàng trước' : 'Đặt hàng'}</button>`
@@ -60,7 +61,7 @@ const arriveAll = area => { for (const a of bill(buying())) show('#at-' + a.id, 
 inputs.push(e => { if (e.target.form?.id === 'orderForm' && e.target.name === 'area') arriveAll(e.target.value); });
 let grp = null; // the same id is sent again if the first answer was lost, so nobody orders twice
 export function checkout() {
-  const one = only(), to = load('to', { name: S.me?.name || '', phone: S.me?.phone || '', area: '', street: '' });
+  const one = only(), to = { name: S.me?.name || '', phone: S.me?.phone || '', area: '', street: '', ...load('to', {}) };
   if (!buying().length) { main.innerHTML = `<section class="band"><h1>Đặt hàng</h1><p class="gap">${one ? 'Size này vừa hết hàng.' : 'Giỏ đang trống.'}</p><a class="pill dark" href="/">Xem đồ cho bé</a></section>`; return; }
   const box = (f, label, more) => field(f, label, `<input id="f-${f}" name="${f}" value="${esc(to[f])}" ${more}>`);
   main.innerHTML = `<div class="sell"><form id="orderForm" class="stack" novalidate><h1>Giao tới đâu?</h1>
@@ -68,7 +69,7 @@ export function checkout() {
       ${box('area', 'Tỉnh hoặc thành phố', 'maxlength="40" autocomplete="address-level1" list="places"')}<datalist id="places">${PROVINCES.map(p => `<option value="${p}">`).join('')}</datalist><p class="hint" id="areaHint"></p>${box('street', 'Địa chỉ', 'maxlength="160" autocomplete="street-address" placeholder="Số nhà, tên đường, phường xã"')}
       ${field('note', 'Lời nhắn cho shop, nếu có', '<input id="f-note" name="note" maxlength="200" placeholder="Giao giờ hành chính">')}
       <div class="vouRows" id="vouRows"></div><div class="payBox" id="payBox"></div>
-      <button class="btn" id="payBtn"></button><small>Chuse chỉ dùng tên, số điện thoại và địa chỉ này để giao đơn, và đưa cho shop bán cùng bên giao hàng. <a href="/chinh-sach">Chính sách mua hàng</a></small></form>
+      <div class="payBar"><button class="btn" id="payBtn"></button></div><small>Chuse chỉ dùng tên, số điện thoại và địa chỉ này để giao đơn, và đưa cho shop bán cùng bên giao hàng. <a href="/chinh-sach">Chính sách mua hàng</a></small></form>
       <aside class="keepBox" id="bill"></aside></div>`;
   paintBill();
 }
@@ -80,7 +81,7 @@ function paintBill() {
   show('#vouRows', parts.map(a => vouRow(a, parts.length > 1)).join(''));
   show('#payBox', `<b>Trả tiền khi nhận hàng</b><p>Xem hàng xong mới trả ${money(total)} cho shipper.${parts.length > 1 ? ` ${parts.length} shop gửi riêng nên có ${parts.length} gói hàng.` : ''}</p>${saved(parts) ? `<p class="saved">Bạn tiết kiệm ${money(saved(parts))}</p>` : ''}`);
   $('#payBtn').textContent = `Đặt hàng, ${money(total)}`;
-  show('#bill', `<h2>Đơn của bạn</h2>${parts.map(a => `<section>${parts.length > 1 ? `<h3>${esc(a.name)}</h3>` : ''}<ul class="mini3">${a.lines.map(l => `<li><span class="thumb" style="background:${tint(l.item, l.color)}">${pic(l.item)}</span><span>${esc(l.item.name)}<small>${PALETTE[l.color][0]}, size ${l.size}, ${l.n} cái</small>${qty(l)}</span><b>${money(price(l.item) * l.n)}</b></li>`).join('')}</ul><p class="arrive" id="at-${a.id}">${arrives(a, f.area.value)}</p>${sums(a)}</section>`).join('')}${totals(parts)}${one ? '' : '<button class="plainBtn" data-act="cart">Sửa giỏ hàng</button>'}`);
+  show('#bill', `<h2>Đơn của bạn</h2>${parts.map(a => `<section>${parts.length > 1 ? `<h3>${esc(a.name)}</h3>` : ''}<ul class="mini3">${a.lines.map(l => `<li><span class="thumb" style="background:${tint(l.item, l.color)}">${picIn(l.item, l.color)}</span><span>${esc(l.item.name)}<small>${PALETTE[l.color][0]}, size ${l.size}, ${l.n} cái</small>${qty(l)}</span><b>${money(price(l.item) * l.n)}</b></li>`).join('')}</ul><p class="arrive" id="at-${a.id}">${arrives(a, f.area.value)}</p>${sums(a)}</section>`).join('')}${totals(parts)}${one ? '' : '<button class="plainBtn" data-act="cart">Sửa giỏ hàng</button>'}`);
   if (before && +before !== total && !calm.matches) [$('#payBtn'), $('#bill .total b')].forEach(x => x.animate([{ scale: 1 }, { scale: 1.06 }, { scale: 1 }], 320));
 }
 const buyMove = d => () => { const q = new URLSearchParams(location.search); q.set('sl', only()[0].n + d); history.replaceState(null, '', '/dat-hang?' + q); paintBill(); };
@@ -108,15 +109,33 @@ const STEPS = ['new', 'packing', 'shipping', 'done'];
 export const orderLines = o => `<ul class="mini3">${o.lines.map(l => `<li><span class="thumb">${l.photo ? `<img class="garment" src="${media(l.photo)}" alt="" loading="lazy">` : ''}</span><span>${esc(l.name)}<small>${PALETTE[l.color][0]}, size ${l.size}, ${l.n} cái</small></span><b>${money(l.price * l.n)}</b></li>`).join('')}</ul>`;
 export const track = o => `<ol class="track">${STEPS.map((s, i) => `<li class="${i <= STEPS.indexOf(o.state) ? 'on' : ''}">${STATE[s]}</li>`).join('')}</ol>`;
 const orderCard = (o, more = '') => `<article class="order"><header><div><h2>Đơn ${o.code}</h2><p>${esc(o.shop)}, đặt lúc ${when(o.created)}</p></div><span class="state ${o.state === 'done' ? 'live' : ['cancelled', 'returned'].includes(o.state) ? 'back' : 'wait'}">${STATE[o.state]}</span></header>
-    ${STEPS.includes(o.state) ? track(o) : o.reason ? `<p class="err">${esc(o.reason)}</p>` : ''}
-    ${orderLines(o)}${o.cut ? row('Giảm giá', '-' + money(o.cut), 'minus') : ''}${row('Phí ship', o.ship ? money(o.ship) : 'Miễn phí')}<div class="total"><span>Trả khi nhận</span><b>${money(o.total)}</b></div>${more}</article>`;
-export const buyerCard = (o, inList) => { const id = o.grp, a = buyerAfter(o, id); return orderCard(o, `${a.box}<div class="doing">${a.does}${o.state === 'new' ? `<button data-act="cancelOrder" data-id="${o.id}" data-v="${esc(id)}">Hủy đơn</button>` : ''}${o.shop_phone ? `<a href="tel:${esc(o.shop_phone)}">Gọi shop</a>` : ''}<a href="/tin-nhan/${o.shop_id}">Nhắn shop</a>${inList ? `<a href="/don/${esc(id)}">Xem đơn</a>` : ''}</div>`); };
+    ${STEPS.includes(o.state) ? track(o) : o.reason ? `<p>${o.reason === 'Khách hủy' ? 'Bạn đã hủy đơn này.' : o.reason === ASKED ? 'Đơn đã hủy theo yêu cầu của bạn.' : 'Lý do: ' + esc(o.reason)}</p>` : ''}
+    ${orderLines(o)}${o.cut ? row('Giảm giá', '-' + money(o.cut), 'minus') : ''}${row('Phí ship', o.ship ? money(o.ship) : 'Miễn phí')}<div class="total"><span>${o.state === 'cancelled' ? 'Không phải trả' : o.state === 'done' ? 'Đã trả' : o.state === 'returned' ? 'Tổng đơn' : 'Trả khi nhận'}</span><b>${money(o.total)}</b></div>${more}</article>`;
+export const buyerCard = (o, inList) => { const id = o.grp, a = buyerAfter(o, id); return orderCard(o, `${a.box}<div class="doing">${a.does}${o.state === 'new' ? `<button data-act="cancelOrder" data-id="${o.id}" data-v="${esc(id)}">Hủy đơn</button>` : ''}${['done', 'cancelled'].includes(o.state) && byId(o.lines[0].item_id) ? `<a href="/sp/${o.lines[0].item_id}">Mua lại</a>` : ''}${o.shop_phone ? `<a href="tel:${esc(o.shop_phone)}">Gọi shop</a>` : ''}<a href="/tin-nhan/${o.shop_id}">Nhắn shop</a>${inList ? `<a href="/don/${esc(id)}">Xem đơn</a>` : ''}</div>`); };
 export async function orderPage(id) {
   main.innerHTML = '<p class="loading">Đang tải đơn…</p>';
   let d; try { d = await api('GET', 'orders/' + encodeURIComponent(id)); } catch (e) { main.innerHTML = `<section class="band"><h1>${esc(e.message)}</h1><a class="pill dark gap" href="/tai-khoan/don">Đơn của tui</a></section>`; return; }
   if (location.pathname !== '/don/' + id) return;
-  const o = d.orders[0];
-  main.innerHTML = `<section class="band orders"><h1>Cảm ơn ${esc(o.name)}</h1><p>Giao tới ${esc(o.street)}, ${esc(o.area)}. Shop gọi số ${esc(o.phone)} khi cần.</p>${d.orders.map(o => buyerCard(o)).join('')}<a class="pill gap" href="/tai-khoan/don">Tất cả đơn của tui</a><p class="hint">Giữ link trang này để xem lại đơn. Ai có link cũng xem được, đừng gửi cho người lạ.</p></section>`;
+  paintOrder(d.orders); follow(id, mark(d.orders));
+}
+// While the page is open it looks again on its own, so nobody has to reload to see the order move.
+const mark = list => list.map(o => o.state + o.ask + (o.ret?.state || '')).join();
+let watching;
+function follow(id, was) {
+  clearTimeout(watching); watching = setTimeout(async () => {
+    if (location.pathname !== '/don/' + id) return;
+    if (!document.hidden && !$('dialog[open]')) try {
+      const { orders } = await api('GET', 'orders/' + encodeURIComponent(id)), now = mark(orders); if (location.pathname !== '/don/' + id) return;
+      if (now !== was && !$('dialog[open]')) { const y = scrollY; paintOrder(orders); scrollTo(0, y); say(orders.length > 1 ? 'Đơn vừa có tin mới' : STATE[orders[0].state]); was = now; }
+    } catch { /* looks again next time */ }
+    follow(id, was);
+  }, 20000);
+}
+function paintOrder(orders) {
+  sure = null; // the buttons are new, so a half-pressed "cancel" starts over
+  const o = orders[0], all = (...s) => orders.every(x => s.includes(x.state)), over = all('cancelled', 'returned', 'done');
+  const title = all('new') ? `Đặt hàng xong, cảm ơn ${esc(o.name)}` : all('cancelled') ? 'Đơn đã hủy' : all('done') ? 'Đơn đã giao xong' : 'Đơn của bạn';
+  main.innerHTML = `<section class="band orders"><h1>${title}</h1>${over ? '' : `<p>Giao tới ${esc(o.street)}, ${esc(o.area)}. Shop gọi số ${esc(o.phone)} khi cần.</p>`}${orders.map(o => buyerCard(o)).join('')}<a class="pill gap" href="/tai-khoan/don">Tất cả đơn của tui</a><p class="hint">Giữ link trang này để xem lại đơn. Ai có link cũng xem được, đừng gửi cho người lạ.</p></section>`;
 }
 let sure = null;
 acts.cancelOrder = b => { const id = b.dataset.id; if (sure !== id) { sure = id; b.textContent = 'Hủy thật?'; b.classList.add('sure'); return; } sure = null; return busy(b, async () => { await api('POST', `orders/${b.dataset.v}/cancel`, { id }); forgetSpent(); await refresh(); nav.badges(); await nav.draw(); say('Đã hủy đơn'); }); };

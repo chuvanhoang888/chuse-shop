@@ -1,8 +1,8 @@
 import { Fail, ip, itemsOf, json, publicShop, settings, unpackShop } from './lib.js';
 import { changePassword, login, logout, register, resetPassword, whoami } from './auth.js';
-import { serve, uploadFor } from './media.js';
+import { cut, serve, uploadFor } from './media.js';
 import { dropItem, mine, quickItem, reportItem, saveCats, saveDeliver, saveItem, savePromos, saveShop, shopBy } from './shop.js';
-import { bought, buyerCancel, claim, orderPhoto, place, sellerMove, show, sold, wallet } from './orders.js';
+import { answerCancel, askCancel, bought, buyerCancel, claim, orderPhoto, place, sellerMove, show, sold, wallet } from './orders.js';
 import { answerReturn, askReturn, decideReturn, escalate, hideReview, money as moneyOf, received, reply, review, reviewsOf, scores, shopReviews, tidy } from './after.js';
 import { forgive, judgeItem, judgeShop, overview, saveSettings, shopStrikes } from './admin.js';
 import { addCode, lookUp, openCodes, stopCode } from './codes.js';
@@ -12,13 +12,14 @@ import { markPaid, unmarkPaid } from './fees.js';
 import { tryPush, addPush, dropPush, news, pushKey, readNews } from './notify.js';
 import { sweep } from './sweep.js';
 import { fullPromos, money, priceOf } from '../public/price.js';
+import { isCut, photoFor } from '../public/rules.js';
 
 const LIVE = "i.status = 'live' AND s.state = 'ok'";
 async function boot(env, me) {
   const [conf, items, shops, own, score] = await Promise.all([settings(env), itemsOf(env, LIVE), env.DB.prepare("SELECT * FROM shops WHERE state = 'ok'").all(), me && shopBy(env, 'owner', me.id), scores(env)]);
   let todo = 0, desk = 0;
-  if (own) todo = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM items WHERE shop_id = ?1 AND status = 'back') + (SELECT COUNT(*) FROM orders WHERE shop_id = ?1 AND state = 'new') + (SELECT COUNT(*) FROM returns WHERE shop_id = ?1 AND state IN ('ask', 'agreed')) AS n").bind(own.id).first()).n + (own.state === 'back');
-  if (me?.role === 'admin') desk = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM items WHERE status = 'wait') + (SELECT COUNT(DISTINCT r.item_id) FROM reports r JOIN items i ON i.id = r.item_id WHERE r.open = 1 AND i.status = 'live') + (SELECT COUNT(*) FROM returns WHERE state = 'chuse' OR (shop_id = 'chuse' AND state IN ('ask', 'agreed'))) + (SELECT COUNT(*) FROM shops WHERE state = 'wait') + (SELECT COUNT(*) FROM orders WHERE shop_id = 'chuse' AND state = 'new') AS n").first()).n;
+  if (own) todo = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM items WHERE shop_id = ?1 AND status = 'back') + (SELECT COUNT(*) FROM orders WHERE shop_id = ?1 AND (state = 'new' OR (state = 'packing' AND ask = 'ask'))) + (SELECT COUNT(*) FROM returns WHERE shop_id = ?1 AND state IN ('ask', 'agreed')) AS n").bind(own.id).first()).n + (own.state === 'back');
+  if (me?.role === 'admin') desk = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM items WHERE status = 'wait') + (SELECT COUNT(DISTINCT r.item_id) FROM reports r JOIN items i ON i.id = r.item_id WHERE r.open = 1 AND i.status = 'live') + (SELECT COUNT(*) FROM returns WHERE state = 'chuse' OR (shop_id = 'chuse' AND state IN ('ask', 'agreed'))) + (SELECT COUNT(*) FROM shops WHERE state = 'wait') + (SELECT COUNT(*) FROM orders WHERE shop_id = 'chuse' AND (state = 'new' OR (state = 'packing' AND ask = 'ask'))) AS n").first()).n;
   delete conf.bank;
   return json({ settings: conf, me, items: items.map(({ reason, status, checked, ...i }) => ({ ...i, ...score[i.id] })), shops: shops.results.map(s => { const u = unpackShop(s); return publicShop({ ...u, promos: fullPromos(u.promos) }); }), hasShop: !!own, todo, desk, wallet: me ? await wallet(env, me) : null, likes: me ? await likesOf(env, me) : [], codes: await openCodes(env, me) });
 }
@@ -38,6 +39,7 @@ async function api(request, env, url) {
   let x;
   if (x = at.match(/^GET orders\/([\w-]+)$/)) return show(env, x[1]);
   if (x = at.match(/^POST orders\/([\w-]+)\/cancel$/)) return buyerCancel(request, env, x[1]);
+  if (x = at.match(/^POST orders\/([\w-]+)\/askcancel$/)) return askCancel(request, env, x[1]);
   if (x = at.match(/^POST orders\/([\w-]+)\/photo$/)) return orderPhoto(request, env, x[1]);
   if (x = at.match(/^POST orders\/([\w-]+)\/(received|return|escalate|review)$/)) return { received, return: askReturn, escalate, review }[x[2]](request, env, x[1]);
   if (x = at.match(/^GET codes\/([\w-]+)$/)) return lookUp(request, env, me, x[1]);
@@ -51,6 +53,7 @@ async function api(request, env, url) {
     case 'POST likes': return setLikes(request, env, me);
     case 'GET bought': return bought(env, me);
     case 'POST media': return uploadFor(request, env, me, url.searchParams.get('kind'));
+    case 'POST cut': return cut(env, me, url.searchParams.get('key'));
     case 'GET news': return news(env, me);
     case 'POST news': return readNews(request, env, me);
     case 'GET push': return pushKey(env);
@@ -76,6 +79,7 @@ async function api(request, env, url) {
   if (x = at.match(/^DELETE items\/(\w+)$/)) return dropItem(env, me, which, x[1]);
   if (x = at.match(/^POST returns\/(\w+)$/)) return answerReturn(request, env, me, which, x[1]);
   if (x = at.match(/^POST reviews\/(\w+)$/)) return reply(request, env, me, which, x[1]);
+  if (x = at.match(/^POST sold\/(\w+)\/askcancel$/)) return answerCancel(request, env, me, which, x[1]);
   if (x = at.match(/^POST sold\/(\w+)$/)) return sellerMove(request, env, me, which, x[1]);
 
   if (p.startsWith('admin') && me.role !== 'admin') throw new Fail(403, 'Trang này chỉ dành cho Chuse.');
@@ -101,8 +105,9 @@ async function productPage(request, env, url) {
   const page = await env.ASSETS.fetch(new URL('/', url)), id = url.pathname.match(/^\/sp\/(\w+)$/)?.[1], item = id && (await itemsOf(env, `${LIVE} AND i.id = ?`, id))[0];
   const headers = new Headers(page.headers); for (const [k, v] of Object.entries(GUARD)) headers.set(k, v);
   if (!item) return new Response(page.body, { status: 404, headers });
-  const s = await shopBy(env, 'id', item.shop), title = `${item.name}, ${money(priceOf(item, fullPromos(s.promos)))}`, about = item.note || `${item.name} cho bé, bán trên Chuse Shop.`;
-  const tags = { 'og:title': title, 'og:description': about, 'og:type': 'product', 'og:url': url.origin + url.pathname, 'og:image': item.photos[0] ? `${url.origin}/media/${item.photos[0]}` : '' };
+  // Chat apps paint see-through pictures black, so a photo of the same colour with its background goes first.
+  const s = await shopBy(env, 'id', item.shop), title = `${item.name}, ${money(priceOf(item, fullPromos(s.promos)))}`, mau = url.searchParams.get('mau'), first = item.photos[mau ? photoFor(item, +mau) : 0], shot = isCut(first) && item.photos.find(k => !isCut(k) && item.shades[k] === item.shades[first]) || first, about = item.note || `${item.name} cho bé, bán trên Chuse Shop.`;
+  const tags = { 'og:title': title, 'og:description': about, 'og:type': 'product', 'og:url': url.origin + url.pathname, 'og:image': shot ? `${url.origin}/media/${shot}` : '' };
   return new HTMLRewriter().on('title', { element: e => { e.setInnerContent(`${item.name} · Chuse Shop`); } })
     .on('meta[name=description]', { element: e => { e.setAttribute('content', about); } })
     .on('head', { element: e => { for (const [k, v] of Object.entries(tags)) if (v) e.append(`<meta property="${k}" content="${v.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}">`, { html: true }); } }).transform(new Response(page.body, { headers }));

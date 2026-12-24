@@ -1,12 +1,13 @@
 // Shared by every page: the data from the server, small DOM helpers, and the table of button actions.
 import { money, priceOf, saleOf, SIZES } from './price.js';
 import { PALETTE } from './art.js';
+import { photoFor } from './rules.js';
 
 export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const main = $('#main'), cartBox = $('#cart'), sheet = $('#sheet'), toast = $('#toast');
 export const calm = matchMedia('(prefers-reduced-motion:reduce)');
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-export const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+export { plain } from './find.js';
 export const load = (k, d) => { try { return JSON.parse(localStorage.getItem('chuse.' + k)) ?? d; } catch { return d; } };
 export const save = (k, v) => { try { localStorage.setItem('chuse.' + k, JSON.stringify(v)); } catch { /* private mode */ } };
 export const digits = v => +String(v).replace(/\D/g, '').slice(0, 9);
@@ -37,6 +38,7 @@ export const hasSize = (i, z, color) => (color == null ? i.colors : [color]).som
 export const tint = (i, c = i.colors[0]) => PALETTE[c][3];
 export const media = k => '/media/' + k;
 export const pic = (i, n = 0) => i.photos[n] ? `<img class="garment" src="${media(i.photos[n])}" alt="${esc(i.name)}" loading="lazy" decoding="async">` : '<span class="noPic">Chưa có ảnh</span>';
+export const picIn = (i, color) => pic(i, photoFor(i, color)); // the item in one colour
 export const feeText = () => S.settings.fee.toLocaleString('vi-VN') + '%';
 
 /* ---------- Page helpers ---------- */
@@ -80,9 +82,10 @@ async function shrink(file, square) {
   g.drawImage(img, (img.width - w) / 2, (img.height - h) / 2, w, h, 0, 0, c.width, c.height); img.close();
   return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('Ảnh không đọc được.')), 'image/jpeg', .84));
 }
-export async function sendFile(kind, file, progress, path = 'media') {
+export async function sendFile(kind, file, progress, path = 'media', asIs) {
   let blob = file;
-  if (kind !== 'video') { try { blob = await shrink(file, kind === 'photo'); } catch { throw new Error('Ảnh không đọc được. Dùng ảnh JPG hoặc PNG nhé.'); } }
+  if (asIs) { /* already the right size */ }
+  else if (kind !== 'video') { try { blob = await shrink(file, kind === 'photo'); } catch { throw new Error('Ảnh không đọc được. Dùng ảnh JPG hoặc PNG nhé.'); } }
   else if (file.size > 6e7) throw new Error('Video nặng quá, tối đa 60 MB. Quay ngắn lại khoảng 15–30 giây nhé.');
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest(); x.open('POST', `/api/${path}?kind=${kind}`);

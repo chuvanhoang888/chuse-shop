@@ -1,5 +1,5 @@
 // The buyer's own place: orders and where they are, saved products, vouchers, sign-in.
-import { S, $, acts, api, busy, byId, esc, field, flag, forms, load, main, money, nav, phoneOk, refresh, say, dayText } from './core.js';
+import { S, $, acts, api, busy, byId, esc, field, flag, forms, load, main, money, nav, phoneOk, refresh, save, say, dayText } from './core.js';
 import { DAILY_MIN, dayKey, promoOn } from './price.js';
 import { duck } from './art.js';
 import { buyerCard, STATE, track } from './cart.js';
@@ -29,7 +29,7 @@ async function myOrders() { // the account's orders, then those placed on this d
 }
 const vouchers = () => S.me && S.wallet ? S.wallet.vouchers : [];
 const unclaimed = () => S.settings.daily && !S.wallet?.today;
-const frame = (sub, body) => { main.innerHTML = `<header class="shopBar meBar"><span class="face" aria-hidden="true">${esc((S.me?.name || 'B')[0].toUpperCase())}</span><div><h1>${S.me ? esc(S.me.name) : 'Chào bạn'}</h1><p>${S.me ? esc(S.me.phone) : 'Đăng nhập để giữ đơn và món đã lưu.'}</p></div>${S.me ? '' : '<a class="pill" href="/tai-khoan?ve=/tai-khoan">Đăng nhập</a>'}</header>${tabs(TABS, '/tai-khoan', sub)}${body}`; $('.sellNav').setAttribute('aria-label', 'Mục của tui'); };
+const frame = (sub, body) => { mode = 'login'; main.innerHTML = `<header class="shopBar meBar"><span class="face" aria-hidden="true">${esc((S.me?.name || 'B')[0].toUpperCase())}</span><div><h1>${S.me ? esc(S.me.name) : 'Chào bạn'}</h1><p>${S.me ? esc(S.me.phone) : 'Đăng nhập để giữ đơn và món đã lưu.'}</p></div>${S.me ? '' : '<a class="pill" href="/tai-khoan?ve=/tai-khoan">Đăng nhập</a>'}</header>${tabs(TABS, '/tai-khoan', sub)}${body}`; $('.sellNav').setAttribute('aria-label', 'Mục của tui'); };
 const oops = e => `<p class="err" role="alert">${esc(e.message)}</p><button class="pill" data-act="redraw">Thử lại</button>`;
 const blank = (text, href, go) => `<div class="empty">${duck('seek')}<p>${text}</p><a class="pill dark" href="${href}">${go}</a></div>`;
 
@@ -77,9 +77,10 @@ forms.saveCodeForm = (f, b) => f.code.value.trim() ? busy(b, async () => { try {
 
 /* ---------- Sign in ---------- */
 let mode = 'login';
-const passBox = (f, label, auto) => field(f, label, `<input id="f-${f}" name="${f}" type="password" autocomplete="${auto}" maxlength="200">`);
+const passBox = (f, label, auto) => field(f, label, `<span class="pwEye"><input id="f-${f}" name="${f}" type="password" autocomplete="${auto}" maxlength="200"><button type="button" data-act="peek" aria-pressed="false" aria-label="Hiện mật khẩu">Hiện</button></span>`, auto === 'new-password' ? 'Ít nhất 8 ký tự.' : '');
+acts.peek = b => { const x = b.previousElementSibling, on = x.type === 'password'; x.type = on ? 'text' : 'password'; b.textContent = on ? 'Ẩn' : 'Hiện'; b.setAttribute('aria-pressed', on); };
 function authHtml() {
-  return `<form id="${mode}Form" class="stack authBox" novalidate><h1>${mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</h1>${ve() ? '<p>Đăng nhập xong sẽ quay lại trang đang xem.</p>' : '<p>Mua hàng không cần tài khoản. Có tài khoản thì giữ được voucher và xem đơn ở máy nào cũng được.</p>'}
+  return `<form id="${mode}Form" class="stack authBox" novalidate><h1>${mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</h1>${ve() && ve() !== '/tai-khoan' ? `<p>${mode === 'login' ? 'Đăng nhập' : 'Tạo'} xong sẽ quay lại trang đang xem.</p>` : '<p>Mua hàng không cần tài khoản. Có tài khoản thì giữ được voucher và xem đơn ở máy nào cũng được.</p>'}
       ${mode === 'login' ? '' : field('name', 'Tên của bạn', '<input id="f-name" name="name" maxlength="40" autocomplete="name">')}${field('phone', 'Số điện thoại', '<input id="f-phone" name="phone" type="tel" maxlength="16" autocomplete="username" placeholder="0901 234 567">')}${passBox('password', 'Mật khẩu', mode === 'login' ? 'current-password' : 'new-password')}
       <button class="btn">${mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</button><button type="button" class="plainBtn" data-act="authMode">${mode === 'login' ? 'Chưa có tài khoản? Tạo mới' : 'Đã có tài khoản? Đăng nhập'}</button>${mode === 'login' ? `<small>Quên mật khẩu thì gọi Chuse${S.settings.phone ? ` số ${esc(S.settings.phone)}` : ''} để đặt lại.</small>` : ''}</form>`;
 }
@@ -88,4 +89,5 @@ async function entered(r) { S.me = r.me; await refresh(); await joinLikes(); che
 forms.loginForm = (f, b) => { const v = Object.fromEntries(new FormData(f)); if (!flag({ phone: !phoneOk(v.phone) && 'Số điện thoại gồm 10 số, bắt đầu bằng 0.', password: !v.password && 'Nhập mật khẩu.' })) return busy(b, async () => entered(await api('POST', 'login', v))); };
 forms.registerForm = (f, b) => { const v = Object.fromEntries(new FormData(f)); if (!flag({ name: v.name.trim().length < 2 && 'Nhập tên của bạn.', phone: !phoneOk(v.phone) && 'Số điện thoại gồm 10 số, bắt đầu bằng 0.', password: v.password.length < 8 && 'Mật khẩu cần ít nhất 8 ký tự.' })) return busy(b, async () => entered(await api('POST', 'register', v))); };
 forms.passForm = (f, b) => { const v = Object.fromEntries(new FormData(f)); if (!flag({ password: !v.password && 'Nhập mật khẩu đang dùng.', next: v.next.length < 8 && 'Mật khẩu cần ít nhất 8 ký tự.' })) return busy(b, async () => { await api('POST', 'password', v); nav.draw(); say('Đã đổi mật khẩu. Máy khác phải đăng nhập lại'); }); };
-acts.logout = b => busy(b, async () => { await pushOff(); await api('POST', 'logout'); await refresh(); check(); nav.go('/tai-khoan'); });
+// The next person on this device must not see this account's orders or address.
+acts.logout = b => busy(b, async () => { const own = new Set((await api('GET', 'bought').catch(() => ({ orders: [] }))).orders.map(o => o.grp)); await pushOff(); await api('POST', 'logout'); save('orders', load('orders', []).filter(g => !own.has(g))); save('to', {}); await refresh(); check(); nav.go('/tai-khoan'); });

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "npm run db && wrangler dev --port 8790",
+    "dev": "npm run db && wrangler dev --port 8790 --ip localhost",
     "db": "wrangler d1 migrations apply DB --local",
     "sample": "node scripts/sample.mjs",
     "admin": "node scripts/admin.mjs",

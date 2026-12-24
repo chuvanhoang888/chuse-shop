@@ -49,6 +49,10 @@ Cập nhật 23/12/2026.
 
 - `/tai-khoan`: tổng quan, đơn hàng lọc theo trạng thái, yêu thích, voucher. Điện thoại có nút Tôi ở thanh dưới, giỏ hàng chuyển lên góc trên.
 - Không cần tài khoản vẫn xem được đơn đặt và món đã lưu trên máy đó. Đăng nhập thì món đã lưu chuyển vào tài khoản và xóa khỏi máy. Mỗi tài khoản lưu tối đa 300 món.
+- Trang đơn tự xem lại mỗi 20 giây khi đang mở, trạng thái đổi thì vẽ lại.
+- Đăng xuất thì xóa khỏi máy các đơn của tài khoản đó và địa chỉ đã nhớ. Đơn đặt lúc chưa đăng nhập vẫn giữ.
+- Khách tự hủy được khi shop chưa nhận. Lúc đang gói thì bấm "Xin hủy đơn", mỗi đơn một lần: shop đồng ý, từ chối kèm lý do, hoặc im 24 giờ thì đơn tự hủy (`ASK_CANCEL` trong `rules.js`). Hủy theo ý khách thì shop không bị điểm phạt. Đang chờ trả lời thì shop không chuyển sang "Đang giao" được.
+- Điện thoại: nút Đặt hàng dính đáy màn hình, thay cho thanh menu dưới.
 
 ## Mua ngay và voucher
 
@@ -59,6 +63,45 @@ Cập nhật 23/12/2026.
 - Mã hiện cho mọi khách, hoặc mã kín chỉ người biết mới nhập được.
 - Mỗi mã dùng một lần cho mỗi số điện thoại và mỗi tài khoản. Đơn hủy hoặc giao không được thì lượt được trả lại; trả hàng sau khi đã nhận thì không.
 - Voucher hết hiệu lực lúc bấm đặt thì đơn dừng lại và web chọn cái tốt nhất còn lại, không âm thầm tính giá cao hơn.
+
+## Các góc vui trên trang chủ
+
+Nằm trong `web/public/play.js`, hình vẽ bằng SVG của Chuse, không dùng nhân vật có bản quyền.
+
+- Tủ đồ: loại hàng bằng hình, bấm thì lọc lưới hàng. Loại chưa có món thì ẩn.
+- “Hôm nay bé đi đâu?”: chọn món theo loại đồ và chữ trong tên, mô tả (“mưa”, “len”, “khoác”...). Shop ghi mô tả rõ thì món vào đúng chỗ. Nơi chưa có món thì ẩn.
+- Góc chơi: bé thay đồ cho Gấu, Thỏ, Mèo. Không có giá, đếm ngược hay phần thưởng trong góc này; nút xem hàng ghi rõ dành cho ba mẹ.
+- Hươu cao cổ: ba mẹ lưu chiều cao của bé, chỉ lưu trên máy, không gửi lên máy chủ. Xóa dữ liệu trình duyệt là mất.
+
+## Trang chủ theo dịp lễ
+
+- Trang chủ tự đổi theo ngày ở Việt Nam: Noel (1/12 đến 25/12), năm mới (đến 2/1), sắm Tết (từ 3/1), ông Táo (3 ngày cuối tới 23 tháng Chạp), tất niên và rước ông bà (tới giao thừa), Tết (mùng 1 đến mùng 7). Hết dịp thì về giao diện thường.
+- Xem trước một dịp: thêm `?mua=` với `noel`, `moi`, `sam`, `tao`, `tatnien`, `tet`, ví dụ `/?mua=tao`.
+- Ngày âm lịch ghi tay trong `public/calendar.js`, hiện có Tết 2027 và 2028. Mỗi năm thêm một dòng, tra lịch Việt Nam vì có năm lệch với lịch Trung Quốc.
+- Tranh vẽ và lời chào nằm trong `public/feast.js`. Mục "Mấy dịp sắp tới" gợi ý món theo từ khóa và màu, không tự gắn mác "đồ Tết" cho món nào.
+- Cây lớn cạnh hàng hóa (`tree.js`): ngày thường là anh đào, Noel và năm mới là thông, sắm Tết và mùng Tết là quất, đưa ông Táo là đào, tất niên là mai. Đổi cây theo dịp ở `TREE_OF`. Sáu món treo trên cây bấm được, ưu tiên món chưa có ở bên cạnh. Màn hình dưới 1100px thì cây đứng trên, hàng ở dưới.
+- Xem trước cây ngày thường: `/?mua=thuong`.
+
+## Tìm kiếm, hồ sơ bé, bộ lọc
+
+- Tìm kiếm (`public/find.js`) chạy trong trình duyệt, hiểu tuổi, tháng tuổi, cân nặng, chiều cao, size, màu, giá, bé trai, bé gái và vài từ gần nghĩa (đầm là váy, pijama là đồ ngủ). Dòng "Chuse hiểu là" cho khách biết web đọc ra gì. Gõ không dấu cũng được; màu gõ không dấu cần có chữ "mau" đứng trước.
+- Tìm theo tuổi, size hay màu chỉ ra món còn hàng đúng size, đúng màu đó.
+- Loại "Áo dài" khác với "áo dài tay": tìm kiếm và phần đoán loại khi đăng hàng đều phân biệt hai chữ này.
+- Không món nào khớp hết thì hiện món khớp một phần, dưới tên "Gần giống".
+- Hồ sơ bé (`public/kids.js`): tối đa 5 bé, có tên gọi, con thú, chiều cao. Chỉ lưu trên máy khách, không gửi về Chuse. Mỗi bé có sổ đo chiều cao riêng.
+- Món có mục "Dành cho" (cột `items.kid`, migration 0011): bé gái, bé trai, hoặc để trống là cả hai. Món đăng trước đó đều là cả hai, shop tự sửa nếu cần.
+
+## Ảnh và video của món
+
+- Bấm ảnh ở trang món để xem lớn (`public/look.js`): bấm, chụm hai ngón hoặc lăn chuột để phóng to, vuốt để sang ảnh khác.
+- Mục lướt video tự hiện khi có ít nhất một món gắn video. Bảy món mẫu trên máy đang gắn clip mẫu; dữ liệu này không theo code lên GitHub.
+- Mỗi món tối đa 9 ảnh và 1 video. Số ảnh nằm ở `PHOTOS` trong `public/rules.js`.
+- Món có từ hai màu thì shop chọn màu cho từng ảnh, không bắt buộc. Khách bấm màu nào hiện ảnh màu đó; bấm ảnh có màu thì màu đó được chọn theo. Giỏ, đơn hàng và link chia sẻ dùng ảnh đúng màu.
+- Màu chưa có ảnh riêng thì dùng ảnh “Mọi màu”, không có nữa thì dùng ảnh bìa.
+- Nút “Tách nền” dưới mỗi ảnh: xem trước rồi mới dùng, đổi lại ảnh gốc được cho tới khi rời trang sửa món. Ảnh tách nền lưu WebP hoặc PNG, ảnh thường luôn là JPG; web nhìn đuôi file để biết ảnh nào trong suốt.
+  - Khi lên mạng: Cloudflare Images tách, chạy được với nền phức tạp. Miễn phí 5.000 ảnh mỗi tháng (xem 12/2026). Web chặn ở 160 ảnh mỗi ngày cho cả trang, 40 ảnh mỗi người.
+  - Chạy trên máy mình, hoặc khi hết lượt: trình duyệt tự tách (`public/cutout.js`), chỉ được với nền trơn. Nền rối thì báo chụp lại.
+  - Chưa thử phần Cloudflare với ảnh thật, vì cần tài khoản.
 
 ## Chat, thông báo, dọn ảnh
 

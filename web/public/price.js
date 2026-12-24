@@ -3,7 +3,7 @@ export const DAILY = [5000, 5000, 10000, 10000, 15000, 20000, 50000]; // voucher
 export const DAILY_MIN = 149000; // goods needed before a daily voucher counts
 export const SIZES = [80, 90, 100, 110, 120, 130];
 export const COLORS = 9; // length of PALETTE in art.js
-export const TYPES = ['Áo', 'Váy', 'Quần', 'Đồ bộ', 'Đồ ngủ'];
+export const TYPES = ['Áo', 'Váy', 'Quần', 'Áo dài', 'Đồ bộ', 'Đồ ngủ'];
 
 export const money = n => n.toLocaleString('vi-VN') + 'đ';
 // The day in Viet Nam (UTC+7, no summer time), wherever the server or the phone is.

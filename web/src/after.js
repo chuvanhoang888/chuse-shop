@@ -6,7 +6,7 @@ import { myShop } from './shop.js';
 import { owned } from './media.js';
 import { tell, tellDesk, tellShop } from './notify.js';
 import { strike } from './strikes.js';
-import { ACCEPT, ANSWER, AUTO_DONE, AWAKE, DAY, FITS, HANDOVER, NUDGE, handover, RETURN, REVIEW, STRIKES, WHY_RETURN } from '../public/rules.js';
+import { ACCEPT, ANSWER, ASKED, ASK_CANCEL, AUTO_DONE, AWAKE, DAY, FITS, HANDOVER, NUDGE, handover, RETURN, REVIEW, STRIKES, WHY_RETURN } from '../public/rules.js';
 
 const mineOf = async (env, grp, id) => { const o = await env.DB.prepare('SELECT * FROM orders WHERE id = ? AND grp = ?').bind(String(id), grp).first(); if (!o) throw new Fail(404, 'Không tìm thấy đơn này.'); return o; };
 const late = () => new Fail(409, 'Yêu cầu này vừa đổi trạng thái. Tải lại nhé.');
@@ -113,7 +113,8 @@ export async function tidy(env, at = Date.now()) {
   const old = async (state, days) => (await env.DB.prepare('SELECT * FROM orders WHERE state = ? AND updated < ? ORDER BY updated LIMIT 100').bind(state, now - days * DAY).all()).results;
   const each = async (list, f) => { for (const o of list) try { await f(o); } catch (e) { if (!(e instanceof Fail)) console.error(e); } }; // someone acted a moment earlier: leave it
   await each(await old('new', ACCEPT), async o => { await move(env, o, 'cancelled', `Shop không nhận đơn trong ${ACCEPT} ngày`); await strike(env, o.shop_id, STRIKES.late, `Đơn ${o.code} quá hạn nhận`); });
-  const slow = (await env.DB.prepare("SELECT * FROM orders WHERE state = 'packing' AND updated + (CASE WHEN prep > 0 THEN prep ELSE ? END) * ? < ? ORDER BY updated LIMIT 100").bind(HANDOVER, DAY, now).all()).results;
+  await each((await env.DB.prepare("SELECT * FROM orders WHERE state = 'packing' AND ask = 'ask' AND ask_at < ? LIMIT 100").bind(now - ASK_CANCEL * DAY).all()).results, o => move(env, o, 'cancelled', ASKED));
+  const slow = (await env.DB.prepare("SELECT * FROM orders WHERE state = 'packing' AND ask <> 'ask' AND updated + (CASE WHEN prep > 0 THEN prep ELSE ? END) * ? < ? ORDER BY updated LIMIT 100").bind(HANDOVER, DAY, now).all()).results;
   await each(slow, async o => { await move(env, o, 'cancelled', `Shop không giao hàng trong ${handover(o)} ngày`); await strike(env, o.shop_id, STRIKES.late, `Đơn ${o.code} quá hạn giao`); });
   if (awake) await nudge(env, now);
   // A day's warning before an order is lost. Sent once per order.

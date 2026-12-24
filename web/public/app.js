@@ -9,6 +9,7 @@ import { deskPage } from './desk.js';
 import { chatPage, check, newsPage } from './talk.js';
 import { policyPage } from './policy.js';
 import { worlds } from './worlds.js';
+import './look.js';
 import { DRAWN, drawn, duck, handSvg } from './art.js';
 
 const lost = () => { main.innerHTML = `<section class="band lost">${duck('seek')}<h1>Không tìm thấy trang này</h1><p>Món đồ có thể đã ngừng bán.</p><a class="pill dark" href="/">Xem đồ cho bé</a></section>`; };
@@ -77,20 +78,30 @@ Object.assign(acts, {
 });
 
 /* ---------- Washing line: garments swing with scroll, breeze and pointer ---------- */
+// The breeze is a style animation, which the graphics card runs by itself. This loop only adds the push from scrolling
+// or a finger, for clothes on screen, and stops once they hang still.
 let bobs = [], running = false, lastY = 0, px = 0;
-function sway() { bobs = $$('[data-swing]').map((el, i) => ({ el, a: calm.matches ? 0 : 7 * (i % 2 ? 1 : -1), v: 0, f: i * 1.3 })); if (!running && bobs.length && !calm.matches) { running = true; requestAnimationFrame(tick); } }
+const inView = new IntersectionObserver(es => es.forEach(e => { const b = bobs.find(b => b.el === e.target); if (b) b.seen = e.isIntersecting; e.target.classList.toggle('still', !e.isIntersecting); }));
+function sway() { inView.disconnect(); bobs = $$('[data-swing]').map(el => ({ el, a: 0, v: 0, seen: false })); if (!calm.matches) bobs.forEach(b => inView.observe(b.el)); }
 nav.sway = sway;
-function tick(t) {
-  if (!bobs.length) { running = false; return; }
-  const dy = Math.max(-60, Math.min(60, scrollY - lastY)); lastY = scrollY;
-  if (scrollY < innerHeight * 2.4) for (const b of bobs) { b.v += Math.sin(t / 900 + b.f) * .035 + dy * .012 - b.a * .012; b.v *= .972; b.a = Math.max(-28, Math.min(28, b.a + b.v)); b.el.style.transform = `rotate(${b.a.toFixed(2)}deg)`; }
-  requestAnimationFrame(tick);
+const wake = () => { if (!running && !calm.matches && bobs.some(b => b.seen)) { running = true; requestAnimationFrame(tick); } };
+function tick() {
+  running = false; let moving = false;
+  for (const b of bobs) {
+    if (!b.a && !b.v) continue;
+    b.v = (b.v - b.a * .012) * .972; b.a = Math.max(-28, Math.min(28, b.a + b.v));
+    if (!b.seen || (Math.abs(b.a) < .06 && Math.abs(b.v) < .02)) b.a = b.v = 0; else moving = true;
+    b.el.style.transform = b.a ? `rotate(${b.a.toFixed(2)}deg)` : '';
+  }
+  if (moving) wake();
 }
+addEventListener('scroll', () => { const dy = Math.max(-60, Math.min(60, scrollY - lastY)); lastY = scrollY; if (!dy) return; for (const b of bobs) if (b.seen) b.v += dy * .012; wake(); }, { passive: true });
 addEventListener('pointermove', e => {
   const dx = e.clientX - px; px = e.clientX;
   if (kind === 'nail') { if (!calm.matches) main.style.setProperty('--light', (e.clientX / innerWidth * 90 - 20).toFixed(1) + 'px'); return; }
   if (Math.abs(dx) > 80 || !e.target.closest?.('.hero,.stage,.pockets')) return;
-  for (const b of bobs) { const r = b.el.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); if (d < r.width * .8) b.v -= dx * .035 * (1 - d / r.width); }
+  for (const b of bobs) { if (!b.seen) continue; const r = b.el.getBoundingClientRect(), d = Math.abs(e.clientX - r.left - r.width / 2); if (d < r.width * .8) b.v -= dx * .035 * (1 - d / r.width); }
+  wake();
 }, { passive: true });
 
 /* ---------- Events ---------- */

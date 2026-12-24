@@ -3,6 +3,10 @@ export const DAY = 864e5;
 export const ACCEPT = 2;       // days for a shop to accept a new order, then it is cancelled
 export const NUDGE = [2, 12];  // hours without an answer before a shop is reminded of a new order
 export const AWAKE = [8, 22];  // reminders go out between these hours, Viet Nam time
+export const PHOTOS = 9;       // photos on one item, plus one video
+export const isCut = k => /\.(png|webp)$/.test(k); // the form always sends JPEG, except for photos with the background cut out
+// The photo to show for a colour: one marked with it, else one for every colour, else the cover.
+export const photoFor = (i, color) => { const of = c => i.photos.findIndex(k => i.shades?.[k] === c), own = of(color); return Math.max(0, own < 0 ? of(undefined) : own); };
 export const HANDOVER = 3;     // days after accepting to hand it to the shipper, then it is cancelled
 export const PREP = { min: 5, max: 15 }; // days a pre-order item may take to come in; replaces HANDOVER for that order
 export const handover = o => o.prep || HANDOVER;
@@ -15,4 +19,6 @@ export const STRIKES = { stop: 12, days: 90, take: 2, late: 1, cancel: 1, lost: 
 export const WHY_RETURN = ['Hàng lỗi, rách, bẩn', 'Giao sai màu, size hoặc món', 'Giao thiếu', 'Khác ảnh hoặc mô tả', 'Mặc không vừa'];
 export const FITS = ['Chật', 'Vừa', 'Rộng'];
 export const ASKED = 'Khách nhờ hủy'; // a shop cancelling for the buyer is not at fault
+export const WHY_CANCEL = ['Không muốn mua nữa', 'Đặt nhầm size, màu hoặc món', 'Sai địa chỉ, số điện thoại', 'Cần gấp, đợi không kịp'];
+export const ASK_CANCEL = 1;   // days for a shop to answer a buyer who wants out while it is packing, then the order is cancelled
 export const RET = { ask: 'Chờ shop trả lời', agreed: 'Được trả hàng, chờ hoàn tiền', refused: 'Shop từ chối trả hàng', chuse: 'Chuse đang xem', refunded: 'Đã hoàn tiền', closed: 'Không được trả hàng' };

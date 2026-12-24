@@ -3,6 +3,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { photoFor } from '../public/rules.js';
+import { plainCut } from '../public/cutout.js';
+import { find, readQuery } from '../public/find.js';
+import { ahead, feastOf, plus, tetIn, vnToday } from '../public/calendar.js';
 
 const DIR = '.wrangler/test', PORT = 8799, BASE = `http://localhost:${PORT}`, W = 'node_modules/wrangler/bin/wrangler.js';
 rmSync(DIR, { recursive: true, force: true });
@@ -65,6 +69,43 @@ try {
     const b = (await guest('GET', '/api/boot')).data; assert.equal(b.items.length, 1); assert.equal(b.items[0].stock['0-100'], 3);
     const page = (await guest('GET', '/sp/' + A.id)).data; assert.match(page, /og:title" content="Áo thun mèo, 100.000đ"/); assert.match(page, /og:image" content="http/);
     assert.equal((await guest('GET', '/sp/khongco')).status, 404);
+  });
+  await check('tách nền', async () => {
+    assert.equal((await guest('POST', '/api/cut?key=' + photo)).status, 401); const nosy = person(); await nosy('POST', '/api/register', { phone: '0977000111', name: 'Thử', password: 'thu-nghiem-1' });
+    assert.equal((await nosy('POST', '/api/cut?key=' + photo)).status, 400, 'không tách ảnh của người khác'); assert.equal((await admin('POST', '/api/cut?key=' + video)).status, 400); assert.ok([200, 502].includes((await admin('POST', '/api/cut?key=' + photo)).status));
+    const w = 120, scene = paint => { const p = new Uint8ClampedArray(w * w * 4); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) p.set([...paint(x, y), 255], (y * w + x) * 4); return p; }, shirt = (x, y) => x > 35 && x < 85 && y > 30 && y < 100, at = (a, x, y) => a[y * w + x];
+    const a = plainCut(scene((x, y) => shirt(x, y) ? (x > 55 && x < 65 && y > 60 && y < 70 ? [240, 240, 240] : [200, 40, 40]) : [225 + x / 6, 225 + x / 6, 230 + (x * 7 + y * 13) % 5]), w, w);
+    assert.equal(at(a, 60, 40), 255); assert.equal(at(a, 60, 65), 255, 'hình in trắng trên áo vẫn còn'); assert.equal(at(a, 5, 5), 0); assert.equal(at(a, 110, 60), 0);
+    const grey = plainCut(scene((x, y) => { if (shirt(x, y)) return [185, 185, 185]; const far = Math.max(0, x - 84, 36 - x, y - 99, 31 - y), v = 240 - Math.max(0, 45 - far * 4); return [v, v, v]; }), w, w);
+    assert.equal(at(grey, 60, 60), 255, 'áo xám trên nền trắng'); assert.equal(at(grey, 89, 60), 0, 'bóng mờ quanh áo được bỏ');
+    assert.equal(plainCut(scene((x, y) => shirt(x, y) ? [200, 40, 40] : (x >> 3) + (y >> 3) & 1 ? [20, 90, 40] : [230, 200, 90]), w, w), null, 'nền rối thì báo không tách được'); assert.equal(plainCut(scene(() => [240, 240, 240]), w, w), null);
+  });
+  await check('trang chủ đổi theo dịp lễ', async () => {
+    for (const [d, k] of [['2026-11-30', undefined], ['2026-12-24', 'noel'], ['2026-12-25', 'noel'], ['2026-12-26', 'moi'], ['2027-01-02', 'moi'], ['2027-01-03', 'sam'], ['2027-01-26', 'sam'], ['2027-01-27', 'tao'], ['2027-01-30', 'tao'], ['2027-01-31', 'tatnien'], ['2027-02-05', 'tatnien'], ['2027-02-06', 'tet'], ['2027-02-12', 'tet'], ['2027-02-13', undefined], ['2027-08-01', undefined], ['2028-01-19', 'tao'], ['2028-01-26', 'tet'], ['2031-01-20', undefined]]) assert.equal(feastOf(d)?.k, k, d);
+    assert.deepEqual(ahead('2026-12-24').map(f => f.k + ' ' + f.day), ['noel 2026-12-24', 'moi 2027-01-01', 'tao 2027-01-30', 'tatnien 2027-02-05', 'tet 2027-02-06']); assert.deepEqual(ahead('2027-06-01'), []);
+    assert.equal(tetIn('2027-01-30').days, 7); assert.equal(plus('2026-12-31', 1), '2027-01-01'); assert.equal(vnToday(Date.parse('2026-12-24T18:00:00Z')), '2026-12-25');
+    const lunar = new Intl.DateTimeFormat('en-u-ca-chinese', { month: 'numeric', day: 'numeric', timeZone: 'UTC' }); /* 2027-02-06 is left out: that new moon falls minutes before midnight in China and this calendar puts it a day late */ for (const [d, want] of [['2027-01-30', '12/23'], ['2028-01-26', '1/1'], ['2028-01-19', '12/23']]) assert.equal(lunar.format(new Date(d + 'T12:00:00Z')).replace(/\/\d{4}$/, ''), want, d);
+  });
+  await check('tìm kiếm hiểu tuổi, màu, giá, bé trai bé gái', async () => {
+    const it = (id, name, cat, price0, more = {}) => ({ id, name, cat, price0, note: '', fabric: '', own: '', kid: '', colors: [0], stock: { '0-90': 2, '0-100': 1 }, ...more });
+    const goods = [it('mua', 'Áo khoác mưa', 'Áo', 174000, { colors: [2], stock: { '2-110': 3 } }), it('vay', 'Váy cổ sen', 'Váy', 132000, { kid: 'gai', colors: [4, 0], stock: { '4-90': 1, '0-100': 0 }, fabric: '100% cotton' }), it('len', 'Áo len sọc', 'Áo', 199000), it('ngu', 'Đồ ngủ trăng sao', 'Đồ ngủ', 159000, { colors: [5], stock: { '5-90': 0, '5-120': 2 } }), it('thun', 'Áo thun khủng long', 'Áo', 119000, { kid: 'trai', note: 'Mặc mùa hè mát.' })], tet = [it('dai', 'Áo dài gấm đỏ', 'Áo dài', 219000), it('tay', 'Áo thun dài tay', 'Áo', 99000), it('tay2', 'Áo dài tay cổ tròn', 'Áo', 99000)];
+    for (const q of ['áo dài', 'ao dai', 'áo dài đỏ', 'áo dài tết', 'bé gái áo dài']) assert.deepEqual(find(tet, q).list.map(i => i.id), ['dai'], q); assert.deepEqual(find(tet, 'áo dài tay').list.map(i => i.id).sort(), ['tay', 'tay2']);
+    const is = (q, want) => assert.deepEqual(find(goods, q).list.map(i => i.id).sort(), want.sort(), q);
+    is('áo mưa', ['mua']); is('ao mua', ['mua']); is('khủng long', ['thun']); is('khung long', ['thun']); is('đầm', ['vay']); is('pijama', ['ngu']); is('cotton', ['vay']); is('trời lạnh', ['mua', 'len']);
+    is('bé gái', ['mua', 'vay', 'len', 'ngu']); is('áo bé trai', ['mua', 'len', 'thun']); is('2 tuổi', ['vay', 'len', 'thun']); is('size 90', ['vay', 'len', 'thun']); is('bé cao 98cm', ['len', 'thun']); is('12kg', ['vay', 'len', 'thun']);
+    is('màu đỏ', ['vay', 'len', 'thun']); is('mau do', ['vay', 'len', 'thun']); is('váy đỏ size 100', []); is('dưới 150k', ['vay', 'thun']); is('từ 150k đến 180k', ['mua', 'ngu']); is('100-140k', ['vay', 'thun']); is('váy bé gái 2 tuổi dưới 150.000đ', ['vay']);
+    const near = find(goods, 'áo khoác siêu nhân'); assert.ok(near.near); assert.equal(near.list[0].id, 'mua'); assert.deepEqual(find(goods, 'xe đạp').list, []); assert.equal(find(goods, 'xe đạp').near, false); assert.deepEqual(find(goods, '((*').list.length, 0);
+    assert.equal(readQuery('áo trái tim').kid, ''); assert.equal(readQuery('đồ bộ').colors, null);
+    const b = { ...good, name: 'Váy hoa nhí', cat: 'Váy', photos: [photo] }, r = await admin('POST', '/api/items?shop=chuse', { ...b, kid: 'gai' }); assert.equal(r.data.item.kid, 'gai', JSON.stringify(r.data)); assert.equal((await admin('POST', '/api/items?shop=chuse', { ...b, id: r.data.item.id, cat: 'Áo dài' })).data.item.cat, 'Áo dài'); assert.equal((await admin('POST', '/api/items?shop=chuse', { ...b, id: r.data.item.id, kid: 'x' })).data.item.kid, ''); await admin('DELETE', `/api/items/${r.data.item.id}?shop=chuse`);
+  });
+  await check('chín ảnh, ảnh theo màu', async () => {
+    const up = await Promise.all(Array.from({ length: 10 }, () => admin('POST', '/api/media?kind=photo', png).then(r => r.data.key))), [bia, do_, xanh] = up;
+    const r = await admin('POST', '/api/items?shop=chuse', { ...good, name: 'Áo nhiều màu', photos: up, shades: { [do_]: 0, [xanh]: 4, [bia]: 7, [up[3]]: '4', [up[9]]: 0, la: 0 } }); assert.equal(r.status, 200, JSON.stringify(r.data));
+    const i = r.data.item; assert.equal(i.photos.length, 9); assert.deepEqual(i.shades, { [do_]: 0, [xanh]: 4 }, 'chỉ giữ ảnh và màu có thật');
+    assert.equal(photoFor(i, 4), 2); assert.equal(photoFor(i, 5), 0); assert.equal(photoFor({ photos: ['a', 'b'], shades: { a: 1 } }, 2), 1, 'màu chưa có ảnh thì lấy ảnh chung'); assert.equal(photoFor({ photos: ['a'], shades: { a: 1 } }, 2), 0);
+    assert.ok((await guest('GET', `/sp/${i.id}?mau=4`)).data.includes(`/media/${xanh}"`)); assert.ok((await guest('GET', '/sp/' + i.id)).data.includes(`/media/${bia}"`));
+    const o = await guest('POST', '/api/orders', { ...to, grp: crypto.randomUUID(), expected: 125000, lines: [{ id: i.id, color: 4, size: 100, n: 1 }] }); assert.equal(o.status, 200, JSON.stringify(o.data)); assert.equal(o.data.orders[0].lines[0].photo, xanh); assert.equal((await guest('POST', `/api/orders/${o.data.grp}/cancel`, { id: o.data.orders[0].id })).status, 200); run('d1', 'execute', 'DB', '--local', '--command', 'DELETE FROM attempts');
+    const e = await admin('POST', '/api/items?shop=chuse', { ...good, id: i.id, name: 'Áo nhiều màu', photos: [bia, xanh], shades: null }); assert.deepEqual(e.data.item.shades, {}); assert.equal((await admin('DELETE', `/api/items/${i.id}?shop=chuse`)).status, 200);
   });
   await check('shop mới: đóng cửa đăng ký, giấy tờ riêng tư, duyệt', async () => {
     const form = { name: 'Tiệm Na', phone: '0900000002', type: 'person', area: 'Huế', street: '1 Trần Phú', docs: ['doc/chua-co.png'] };
@@ -189,6 +230,17 @@ try {
     await clock(); await clock(); assert.deepEqual(await Promise.all([c, d, e, g].map(async o => (await see(o)).state)), ['cancelled', 'cancelled', 'done', 'new']); assert.equal((await see(f)).ret.state, 'chuse');
     assert.equal(await stock(), n0 - 3); assert.equal(await points(), start + 3);
     assert.equal((await seller('POST', '/api/sold/' + g.id, { state: 'cancelled', reason: 'Khách nhờ hủy' })).status, 200); assert.equal(await points(), start + 3);
+
+    // Asking to cancel while the shop is packing.
+    sql('DELETE FROM attempts'); const [h, i, j] = [await buy(), await buy(), await buy()], m0 = await stock(), p0 = await points(), late = { reason: 'Không muốn mua nữa' }, ans = (p, o, b) => p('POST', `/api/sold/${o.id}/askcancel`, b);
+    assert.equal((await act(h, 'askcancel', late)).status, 409, 'shop chưa nhận thì hủy thẳng'); for (const o of [h, i, j]) await go(o, 'packing');
+    assert.equal((await act(h, 'askcancel', { reason: 'Bịa' })).status, 400); assert.equal((await act({ g: randomUUID(), id: h.id }, 'askcancel', late)).status, 404);
+    assert.deepEqual((await Promise.all([1, 2].map(() => act(h, 'askcancel', late)))).map(x => x.status).sort(), [200, 409], 'chỉ xin một lần'); assert.equal((await seller('GET', '/api/boot')).data.todo > 0, true);
+    assert.equal((await seller('GET', '/api/news')).data.notices.some(x => /^Khách xin hủy đơn/.test(x.title)), true); assert.equal((await seller('POST', '/api/sold/' + h.id, { state: 'shipping' })).status, 409, 'trả lời khách trước rồi mới giao');
+    assert.equal((await ans(other, h, { ok: true })).status, 404); assert.equal((await ans(guest, h, { ok: true })).status, 401); assert.equal((await ans(seller, h, { reason: '' })).status, 400);
+    assert.deepEqual((await Promise.all([1, 2].map(() => ans(seller, h, { ok: true })))).map(x => x.status).sort(), [200, 409]); assert.equal((await see(h)).state, 'cancelled'); assert.equal(await stock(), m0 + 1, 'hàng về kho đúng một lần');
+    assert.equal((await act(i, 'askcancel', late)).status, 200); assert.equal((await ans(seller, i, { reason: 'Đã đưa cho shipper' })).status, 200); assert.deepEqual([(await see(i)).ask, (await see(i)).ask_answer], ['no', 'Đã đưa cho shipper']); assert.equal((await act(i, 'askcancel', late)).status, 409); await go(i, 'shipping');
+    assert.equal((await act(j, 'askcancel', late)).status, 200); await clock(); assert.equal((await see(j)).state, 'packing'); sql(`UPDATE orders SET ask_at = ask_at - ${25 * 36e5} WHERE id = '${j.id}'`); await clock(); assert.equal((await see(j)).state, 'cancelled'); assert.equal(await points(), p0, 'khách xin hủy thì shop không bị phạt');
     sql(`UPDATE orders SET updated = updated - ${31 * 864e5} WHERE id = '${e.id}'`); assert.equal((await act(e, 'return', why)).status, 400); assert.equal((await act(e, 'review', star)).status, 400);
 
     const shop = (await admin('GET', '/api/admin')).data.shops[0]; assert.equal(shop.points, start + 3); sql(`INSERT INTO strikes VALUES ('x', '${shop.id}', 12, 'thử', ${Date.now()})`);

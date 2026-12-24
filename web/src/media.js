@@ -1,6 +1,6 @@
 import { Fail, bad, json, limit, settings, uid } from './lib.js';
 
-const KINDS = { photo: { max: 4e6, day: 300 }, video: { max: 6e7, day: 40 }, doc: { max: 6e6, day: 30 }, proof: { max: 4e6, day: 40 } }; // proof: photos in chats, returns and reviews
+const KINDS = { photo: { max: 4e6, day: 540 }, video: { max: 6e7, day: 40 }, doc: { max: 6e6, day: 30 }, proof: { max: 4e6, day: 40 } }; // proof: photos in chats, returns and reviews
 // The type comes from the first bytes, never from what the browser claims.
 function sniff(b) {
   const at = (i, s) => [...s].every((c, k) => b[i + k] === c.charCodeAt(0));
@@ -32,6 +32,16 @@ export async function upload(request, env, owner, kind, share = 1) {
   await env.MEDIA.put(key, pipe.readable, { httpMetadata: { contentType: type[0] } }); await feed;
   await env.DB.prepare('INSERT INTO media (key, user_id, kind, size, created) VALUES (?, ?, ?, ?, ?)').bind(key, owner, kind, size, Date.now()).run();
   return json({ key });
+}
+// The clothes alone, on a see-through background. Nothing is stored: the person looks first, then uploads the one they like.
+// 5,000 pictures a month are free, so 160 a day for the whole site keeps within that.
+export async function cut(env, me, key) {
+  await owned(env, me, [key], 'photo');
+  if (!env.IMAGES) throw new Fail(503, 'Máy chủ chưa tách nền được.');
+  await limit(env, 'cut:' + me.id, 40, 1440); await limit(env, 'cut', 160, 1440);
+  const o = await env.MEDIA.get(key); if (!o) throw new Fail(404, 'Không có ảnh này.');
+  try { const r = (await env.IMAGES.input(o.body).transform({ segment: 'foreground' }).output({ format: 'image/webp' })).response(); return new Response(r.body, { headers: { 'content-type': 'image/webp', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); }
+  catch (e) { console.error('cut', e.message); throw new Fail(502, 'Máy chủ chưa tách nền được.'); }
 }
 // Only files the person uploaded, or that already sit on the thing being edited, may be attached.
 export async function owned(env, me, keys, kind, kept = []) {

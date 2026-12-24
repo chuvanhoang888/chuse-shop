@@ -1,15 +1,21 @@
 // What buyers see: home, sale, product, a seller's front, videos and the pick-a-favourite game.
-import { S, $, $$, acts, api, byId, busy, calm, closeBtn, dayText, esc, field, forms, hasSize, inputs, left, load, main, media, money, nav, off, pic, plain, price, priceHtml, promosOf, refocus, save, say, sheet, sizesOf, tint } from './core.js';
+import { S, $, $$, acts, api, byId, busy, calm, closeBtn, dayText, esc, field, forms, hasSize, inputs, left, load, main, media, money, nav, off, pic, picIn, plain, price, priceHtml, promosOf, refocus, save, say, sheet, sizesOf, tint } from './core.js';
+import { photoFor } from './rules.js';
 import { DAILY, DAILY_MIN, TYPES, dayKey, promoOn } from './price.js';
 import { REPORTS } from './risk.js';
 import { PROVINCES, eta, isNear, provinceOf, span } from './places.js';
 import { DRAWN, PALETTE, POLISH, SIZE_INFO, basket, bottleSvg, drawn, duck, handSvg } from './art.js';
 import { put, sync } from './cart.js';
 import { codesFor } from './vouchers.js';
+import { KID, find, isFor } from './find.js';
+import { kidNow, kidTall, kidsRow } from './kids.js';
+import { heroDress, watchFall } from './feast.js';
+import { drawTree, treeBand } from './tree.js';
+import { drawGrow, giraffeBand, outings, parentCorner, playroom, wardrobe } from './play.js';
 import { heart, heartBtn, isLiked, like } from './likes.js';
 import { fillReviews, reviewsBox, scoreLine } from './after.js';
 
-export const st = { height: load('height', 98), cat: 'Tất cả', query: '', choice: null, view: 'p0', polish: 0, toShop: false, homeScroll: 0 };
+export const st = { height: load('height', 98), kid: '', fit: false, cost: '', cat: 'Tất cả', query: '', choice: null, view: 'p0', polish: 0, toShop: false, homeScroll: 0 };
 const sizeFor = h => +Object.keys(SIZE_INFO).find(s => h <= SIZE_INFO[s][1]) || 130;
 const pegs = '<i class="peg"></i><i class="peg r"></i>';
 const badge = i => (off(i) ? `<span class="off">-${off(i)}%</span>` : '') + (i.prep ? '<span class="pre">Đặt trước</span>' : '');
@@ -19,7 +25,8 @@ function whenHtml(i) {
   return `<label>Giao tới <select id="goTo"><option value="">Chọn tỉnh</option>${PROVINCES.map(p => `<option ${p === to ? 'selected' : ''}>${p}</option>`).join('')}</select></label>
     <p>${to ? `Nhận khoảng <b>${days(isNear(s.area, to))}</b>` : from ? `Nhận khoảng <b>${days(true)}</b> nếu ở ${from}, <b>${days(false)}</b> nếu ở tỉnh khác` : `Nhận khoảng <b>${days(false)}</b>`}</p>${i.prep ? `<p class="hint">Hàng đặt trước, shop cần ${i.prep} ngày chuẩn bị rồi mới gửi.</p>` : ''}`;
 }
-const lineUp = (items, draw) => `<div class="line"><svg class="rope" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 2Q50 70 100 2" vector-effect="non-scaling-stroke"/></svg>
+const now = img => img.replace('loading="lazy" decoding="async"', 'decoding="sync"'); // the first photos on a page: no empty frames
+const lineUp = (items, draw, hung = '') => `<div class="line"><svg class="rope" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 2Q50 70 100 2" vector-effect="non-scaling-stroke"/></svg>${hung}
     ${items.map((it, i) => { const t = (i + .5) / items.length; return `<div class="hang" style="--drop:${(4 * t * (1 - t)).toFixed(3)}">${draw(it, i)}</div>`; }).join('')}</div>`;
 export const promoSay = {
   sale: s => `Giảm ${s.off}% cho ${s.items.length} món, đến hết ${s.till ? dayText(s.till) : 'ngày bạn chọn'}`,
@@ -32,8 +39,9 @@ const offersHtml = id => offers(id).length ? `<ul class="offers">${offers(id).ma
 const ending = i => { const t = promosOf(i).sale.till; return t === dayKey() ? `hết sau <b class="clock" data-clock>${untilMidnight()}</b>` : `đến hết ${dayText(t)}`; };
 export const untilMidnight = () => { const s = Math.floor((864e5 - (Date.now() + 7 * 36e5) % 864e5) / 1000); return [s / 3600, s / 60 % 60, s % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':'); };
 
+let wanted = null; // the size asked for in a search, so cards speak of that one
 export const card = i => {
-  const s = sizeFor(st.height), ok = hasSize(i, s);
+  const s = wanted?.find(z => hasSize(i, z)) || sizeFor(st.height), ok = hasSize(i, s);
   return `<article class="card"><a href="/sp/${i.id}" data-id="${i.id}" class="pic" style="background:${tint(i)}">${pic(i)}${badge(i)}</a>${heartBtn(i, esc(i.name))}
       <div class="cardText"><h3><a href="/sp/${i.id}">${esc(i.name)}</a></h3><p class="price">${priceHtml(i)}</p>${i.shop === 'chuse' ? '' : `<p class="by">${esc(S.shops[i.shop].name)}</p>`}${scoreLine(i)}<p class="${ok ? 'fit' : 'nofit'}">${ok ? 'Còn' : 'Hết'} size ${s}</p>
       <button class="add" data-act="pick" data-id="${i.id}" aria-label="Chọn mua ${esc(i.name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></article>`;
@@ -43,40 +51,47 @@ export const clips = () => S.items.filter(i => i.video);
 const selling = id => !S.settings.off.includes(id);
 
 /* ---------- Home ---------- */
+const COSTS = { '': ['Mọi giá', 0, Infinity], duoi: ['Dưới 100.000đ', 0, 99999], giua: ['100.000 đến 200.000đ', 1e5, 2e5], tren: ['Trên 200.000đ', 200001, Infinity] };
+const pickOne = (id, label, list, v) => `<select id="${id}" aria-label="${label}">${list.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+const filters = () => `<div class="filters"><label class="switch"><input type="checkbox" role="switch" id="onlyFit" ${st.fit ? 'checked' : ''}><i></i><span>Chỉ đồ vừa bé</span></label>${pickOne('forKid', 'Đồ cho bé trai hay bé gái', [['', 'Bé trai và bé gái'], ...Object.entries(KID)], st.kid)}${pickOne('cost', 'Khoảng giá', Object.entries(COSTS).map(([k, c]) => [k, c[0]]), st.cost)}</div>`;
 export function home() {
-  const small = matchMedia('(max-width:700px)').matches, top = S.items.slice(0, small ? 3 : 6), sale = S.items.filter(off), vids = clips(), enough = S.items.length >= 3;
+  const small = matchMedia('(max-width:700px)').matches, top = S.items.slice(0, small ? 3 : 6), sale = S.items.filter(off), vids = clips(), enough = S.items.length >= 3, f = heroDress();
   main.innerHTML = `
-    <section class="hero">
+    <section class="hero ${f ? 'on-' + f.k : ''}">
       <svg class="clouds" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M90 250q0-46 52-44 22-44 76-26 60-12 62 40 0 30-32 30H118q-28 0-28 0zM820 130q2-34 42-32 22-36 66-16 52-8 52 34 0 22-26 22H842q-22 0-22-8zM620 330q0-30 34-28 18-26 52-12 42-6 42 26 0 18-20 18h-90q-18 0-18-4z"/></svg>
-      <div class="heroText"><h1>Quần áo vừa chiều cao của bé</h1><p>Kéo thước dây tới chiều cao của bé. Chuse chọn sẵn size cho mọi món.</p></div>
-      ${enough ? lineUp(top, i => `<a class="swing" data-swing href="/sp/${i.id}" data-id="${i.id}">${pegs}${pic(i)}<span class="tag">${money(price(i))}</span></a>`) : lineUp(DRAWN.slice(0, small ? 3 : 6), d => `<div class="swing" data-swing>${pegs}${drawn(d)}</div>`)}
+      ${f ? f.fall + f.show : ''}<div class="heroText"><h1>${f ? f.h : 'Quần áo vừa chiều cao của bé'}</h1><p>${f ? f.p + ' Kéo thước để xem đồ vừa size.' : 'Kéo thước dây tới chiều cao của bé. Chuse chọn sẵn size cho mọi món.'}</p></div>
+      ${enough ? lineUp(top, i => `<a class="swing" data-swing href="/sp/${i.id}" data-id="${i.id}">${pegs}${now(pic(i))}<span class="tag">${money(price(i))}</span></a>`, f?.hang) : lineUp(DRAWN.slice(0, small ? 3 : 6), d => `<div class="swing" data-swing>${pegs}${drawn(d)}</div>`, f?.hang)}
     </section>
     <section class="tape" aria-label="Chọn chiều cao của bé">
-      <div class="tapeInfo"><label for="h">Bé cao</label> <output for="h" id="hOut"></output><p id="hNote"></p></div>
+      <div id="kidsRow">${kidsRow()}</div><div class="tapeInfo"><label for="h">${esc(kidNow()?.name || 'Bé')} cao</label> <output for="h" id="hOut"></output><p id="hNote"></p></div>
       <div class="ruler"><div class="marks" aria-hidden="true">${[80, 90, 100, 110, 120, 130].map(n => `<span style="left:${(n - 75) / 59 * 100}%">${n}</span>`).join('')}</div>
       <input id="h" type="range" min="75" max="134" value="${st.height}"></div>
     </section>
-    ${sale.length ? `<section class="saleStrip"><div><h2>Săn sale</h2><p>${sale.length} món đang giảm</p><a class="pill" href="/sale">Xem tất cả</a></div><div class="deals">${sale.slice(0, 3).map(dealCard).join('')}</div></section>` : ''}
+    ${treeBand(card, () => st.height)}${wardrobe()}${sale.length ? `<section class="saleStrip"><div><h2>Săn sale</h2><p>${sale.length} món đang giảm</p><a class="pill" href="/sale">Xem tất cả</a></div><div class="deals">${sale.slice(0, 3).map(dealCard).join('')}</div></section>` : ''}
     ${vids.length ? `<section class="band clips"><div class="bandHead"><h2>Lướt video, thấy thích thì mua</h2><button class="pill dark" data-act="feed">Mở toàn màn hình</button></div>
       <div class="strip">${vids.slice(0, 8).map((i, n) => `<button class="mini on" data-act="feed" data-i="${n}" aria-label="Xem video ${esc(i.name)}"><img src="${media(i.photos[0])}" alt="" loading="lazy"><span>${esc(i.name)}</span><b>${money(price(i))}</b></button>`).join('')}</div></section>` : ''}
-    <section class="band" id="shop"><div class="bandHead"><h2 id="gridTitle"></h2><div class="chips" role="group" aria-label="Loại đồ">${['Tất cả', ...TYPES].map(c => `<button data-act="cat" data-v="${c}" aria-pressed="${c === st.cat}">${c}</button>`).join('')}</div></div><div class="grid" id="grid"></div></section>
-    ${S.items.length > 3 ? `<section class="playBand calmBand"><div><h2>Để bé tự chọn</h2><p>Đưa máy cho bé. Hai món một lượt, bé chạm món mình thích.</p><button class="pill dark" data-act="game">Chơi với bé</button></div>${duck("happy")}</section>` : ''}
+    <section class="band" id="shop"><div class="bandHead"><h2 id="gridTitle"></h2><div class="chips" role="group" aria-label="Loại đồ">${['Tất cả', ...TYPES].map(c => `<button data-act="cat" data-v="${c}" aria-pressed="${c === st.cat}">${c}</button>`).join('')}</div></div>${filters()}<p class="found" id="found" aria-live="polite"></p><div class="grid" id="grid"></div></section>
+    ${outings(card)}${playroom()}${giraffeBand(() => st.height)}${parentCorner()}
     ${S.settings.openShops && !S.hasShop ? `<section class="openShop"><div><h2>Shop bạn cũng bán đồ bé?</h2><p>Mở shop trong ba bước, tự đăng hàng. Phí ${S.settings.fee.toLocaleString('vi-VN')}% mỗi món bán được.</p></div><a class="pill dark" href="/ban-hang">Mở shop</a></section>` : ''}
     ${selling('nail') ? `<a class="nailBand" href="/nail"><div><h2>Nail &amp; Spa</h2><p>Một không gian khác của Chuse, sắp mở.</p><span>Vào xem trước</span></div>${handSvg()}</a>` : ''}`;
-  measure();
+  measure(); watchFall();
 }
 export function measure() {
   const s = sizeFor(st.height), out = $('#hOut'); if (!out) return;
-  out.textContent = st.height + ' cm'; $('#hNote').textContent = `Size ${s}, khoảng ${SIZE_INFO[s][2]}`;
+  out.textContent = st.height + ' cm'; const tag = $('.kidsRow [data-act=kid][aria-pressed=true] span'); if (tag) tag.lastChild.textContent = st.height + ' cm'; $('#hNote').textContent = `Size ${s}, khoảng ${SIZE_INFO[s][2]}`;
   $('#h').setAttribute('aria-valuetext', `${st.height} cm, size ${s}`);
-  $('.hero').style.setProperty('--grow', (.8 + (st.height - 75) / 59 * .24).toFixed(3)); grid();
+  $('.hero').style.setProperty('--grow', (.8 + (st.height - 75) / 59 * .24).toFixed(3)); drawGrow(); drawTree(); grid();
 }
 export function grid() {
   const box = $('#grid'); if (!box) return;
-  const s = sizeFor(st.height), q = plain(st.query.trim());
-  const list = S.items.filter(i => (st.cat === 'Tất cả' || i.cat === st.cat) && (!q || plain(`${i.name} ${i.cat} ${S.shops[i.shop].name}`).includes(q))).sort((a, b) => hasSize(b, s) - hasSize(a, s));
-  $('#gridTitle').textContent = q ? `${list.length} kết quả cho “${st.query.trim()}”` : `Đồ cho bé cao ${st.height} cm`;
-  box.innerHTML = list.map(card).join('') || (S.items.length ? '<div class="empty"><p>Không tìm thấy món nào. Thử từ khác, hoặc xem lại tất cả.</p><button class="pill dark" data-act="reset">Xem tất cả</button></div>' : '<div class="empty"><p>Chuse đang chuẩn bị hàng. Ghé lại sau nhé.</p></div>');
+  const s = sizeFor(st.height), q = st.query.trim(), [, low, high] = COSTS[st.cost], who = kidNow()?.name;
+  let list = S.items.filter(i => (st.cat === 'Tất cả' || i.cat === st.cat) && isFor(i, st.kid) && price(i) >= low && price(i) <= high && (!st.fit || hasSize(i, s))), got = null;
+  if (q) { got = find(list.map(i => ({ ...i, price0: price(i) })), q, i => S.shops[i.shop].name); list = got.list.map(i => byId(i.id)); wanted = got.sizes; } else { wanted = null; list.sort((a, b) => hasSize(b, s) - hasSize(a, s)); }
+  $('#gridTitle').textContent = q ? got.near ? `Gần giống “${q}”` : `${list.length} kết quả cho “${q}”` : `Đồ cho ${who ? who + ', ' : 'bé '}cao ${st.height} cm`;
+  $('#found').textContent = got?.said.length ? `Chuse hiểu là: ${got.said.join(', ')}.` : '';
+  if (!list.length && S.items.length && !q && st.fit) { box.innerHTML = `<div class="empty"><p>Chưa có món nào còn size ${s} như bạn lọc.</p><button class="pill dark" data-act="reset">Bỏ lọc</button></div>`; return; }
+  box.innerHTML = list.map(card).join('') || (S.items.length ? '<div class="empty"><p>Không tìm thấy món nào. Thử bớt chữ, hoặc xem lại tất cả.</p><button class="pill dark" data-act="reset">Xem tất cả</button></div>' : '<div class="empty"><p>Chuse đang chuẩn bị hàng. Ghé lại sau nhé.</p></div>');
+  wanted = null;
 }
 
 /* ---------- Sale and the daily pocket ---------- */
@@ -96,11 +111,12 @@ acts.pocket = b => S.me ? busy(b, async () => {
 }) : nav.go('/tai-khoan?ve=/sale');
 
 /* ---------- Product ---------- */
-const startChoice = i => { const s = sizeFor(st.height), c = i.colors.find(c => left(i, c, s) > 0) ?? i.colors.find(c => sizesOf(i).some(z => left(i, c, z))) ?? i.colors[0]; return { id: i.id, color: c, size: left(i, c, s) > 0 ? s : null }; };
+const startChoice = i => { const s = sizeFor(st.height), sold = c => sizesOf(i).some(z => left(i, c, z)), cover = i.shades[i.photos[0]], c = (sold(cover) ? cover : undefined) ?? i.colors.find(c => left(i, c, s) > 0) ?? i.colors.find(sold) ?? i.colors[0]; return { id: i.id, color: c, size: left(i, c, s) > 0 ? s : null }; };
 const fitNote = c => {
   const s = sizeFor(st.height);
   if (c.size === s) return `Vừa với bé cao ${st.height} cm.`;
   if (c.size) return c.size > s ? `Rộng hơn size ${s} của bé cao ${st.height} cm, để dành mặc sau.` : `Nhỏ hơn size ${s} của bé cao ${st.height} cm.`;
+  if (left(byId(c.id), c.color, s) > 0) return `Chưa chọn size. Size ${s} vừa với bé cao ${st.height} cm.`;
   return `Size ${s} cho bé cao ${st.height} cm hiện không có. Chọn size lớn hơn để mặc lâu hơn.`;
 };
 const options = (i, c) => { const n = c.size && left(i, c.color, c.size); return `
@@ -117,7 +133,7 @@ function lasting(i) {
 export function detail(i, params) {
   if (st.choice?.id !== i.id) { st.choice = startChoice(i); st.view = 'p0'; }
   const c = +params?.get('mau'), z = +params?.get('size'); // from a shared link
-  if (params?.has('mau') && i.colors.includes(c)) st.choice = { id: i.id, color: c, size: left(i, c, z) > 0 ? z : null };
+  if (params?.has('mau') && i.colors.includes(c)) { st.choice = { id: i.id, color: c, size: [z, sizeFor(st.height)].find(s => left(i, c, s) > 0) ?? null }; st.view = 'p' + photoFor(i, c); }
   const s = S.shops[i.shop], also = S.items.filter(x => x.id !== i.id).sort((a, b) => (a.cat === i.cat) - (b.cat === i.cat)).slice(0, 4), clip = clips().indexOf(i), gone = !sizesOf(i).some(z => hasSize(i, z));
   main.innerHTML = `
     <div class="detail">
@@ -135,7 +151,7 @@ export function detail(i, params) {
       </section>
     </div>
     <section class="band facts">
-      <div><h2>Vải và cách giặt</h2><dl><dt>Chất liệu</dt><dd>${esc(i.fabric) || 'Chưa ghi'}</dd><dt>Giặt</dt><dd>${esc(i.wash) || 'Chưa ghi'}</dd><dt>Loại</dt><dd>${i.cat}</dd></dl>${lasting(i)}</div>
+      <div><h2>Vải và cách giặt</h2><dl><dt>Chất liệu</dt><dd>${esc(i.fabric) || 'Chưa ghi'}</dd><dt>Giặt</dt><dd>${esc(i.wash) || 'Chưa ghi'}</dd><dt>Loại</dt><dd>${i.cat}</dd><dt>Dành cho</dt><dd>${KID[i.kid] || 'Bé trai và bé gái'}</dd></dl>${lasting(i)}</div>
       <div><h2>Bảng size</h2><table><thead><tr><th>Size</th><th>Cao</th><th>Nặng</th><th>Tuổi</th></tr></thead><tbody>${sizesOf(i).map(s => `<tr class="${s === sizeFor(st.height) ? 'mine' : ''}"><th>${s}</th><td>${SIZE_INFO[s][0]}–${SIZE_INFO[s][1]} cm</td><td>${SIZE_INFO[s][3]}</td><td>${SIZE_INFO[s][2]}</td></tr>`).join('')}</tbody></table><p class="hint">Hàng tô vàng là size của bé cao ${st.height} cm. Mỗi bé mỗi khác, đo bé trước khi chọn.</p></div>
     </section>
     ${clip < 0 ? '' : `<section class="watch" style="background:${tint(i)}"><button class="mini on" data-act="feed" data-i="${clip}" aria-label="Xem video ${esc(i.name)}"><img src="${media(i.photos[0])}" alt=""></button><div><h2>Xem video món này</h2><button class="pill dark" data-act="feed" data-i="${clip}">Xem video</button></div></section>`}
@@ -149,14 +165,15 @@ function paint() {
   if (sheet.open && $('#sheetBody')) $('#sheetBody').innerHTML = sheetBody(i);
   if (!$('#art') || location.pathname !== '/sp/' + i.id) return;
   $('.stage').style.background = tint(i, c.color);
-  $('#art').innerHTML = lineUp([i], () => `<div class="swing" data-swing>${pegs}${pic(i, n)}</div>`);
+  $('#art').innerHTML = lineUp([i], () => i.photos.length ? `<button class="swing" data-swing data-act="look" aria-label="Xem ảnh lớn">${pegs}${now(pic(i, n))}<span class="closer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.500 15.500L21 21M10.500 8v5M8 10.500h5"/></svg>Phóng to</span></button>` : `<div class="swing" data-swing>${pegs}${pic(i)}</div>`);
   $('#opts').innerHTML = options(i, c); $('#stickyNote').textContent = c.size ? `${PALETTE[c.color][0]}, size ${c.size}` : 'Chưa chọn size';
   const clip = clips().indexOf(i), many = i.photos.length > 1;
-  $('#views').innerHTML = (many ? i.photos.map((_, k) => `<button data-act="view" data-v="p${k}" aria-pressed="${k === n}">Ảnh ${k + 1}</button>`).join('') : '') + (clip < 0 ? '' : `<button data-act="feed" data-i="${clip}">Video</button>`);
-  $('#views').hidden = !many && clip < 0; nav.sway();
+  $('#views').innerHTML = (many ? i.photos.map((f, k) => `<button data-act="view" data-v="p${k}" aria-pressed="${k === n}" aria-label="Ảnh ${k + 1}${f in i.shades ? `, màu ${PALETTE[i.shades[f]][0]}` : ''}"><img src="${media(f)}" alt=""></button>`).join('') : '') + (clip < 0 ? '' : `<button data-act="feed" data-i="${clip}">Video</button>`);
+  $('#views').hidden = !many && clip < 0; const lit = $('#views [aria-pressed=true]'), row = $('#views'); if (lit) row.scrollLeft = lit.offsetLeft - (row.clientWidth - lit.offsetWidth) / 2; nav.sway();
 }
-const sheetBody = i => `<div class="sheetTop"><div class="thumb" style="background:${tint(i, st.choice.color)}">${pic(i)}</div><div><h2>${esc(i.name)}</h2><p class="price">${priceHtml(i)}</p></div></div>${options(i, st.choice)}<div class="buyPair"><button class="btn ghost" data-act="add">Thêm vào giỏ</button><button class="btn" data-act="buynow">Mua ngay</button></div>`;
-const cheer = i => `<span class="cheer">${duck('happy')}<span class="drop">${pic(i)}</span>${basket}</span>`; // the duck catches what was just added
+const sheetBody = i => `<div class="sheetTop"><div class="thumb" style="background:${tint(i, st.choice.color)}">${picIn(i, st.choice.color)}</div><div><h2>${esc(i.name)}</h2><p class="price">${priceHtml(i)}</p></div></div>${options(i, st.choice)}<div class="buyPair"><button class="btn ghost" data-act="add">Thêm vào giỏ</button><button class="btn" data-act="buynow">Mua ngay</button></div>`;
+const hasAny = (i, c) => sizesOf(i).some(z => left(i, c, z) > 0), wear = (i, color) => { const c = st.choice; c.color = color; if (c.size && !left(i, color, c.size)) c.size = null; };
+const cheer = i => `<span class="cheer">${duck('happy')}<span class="drop">${picIn(i, st.choice.color)}</span>${basket}</span>`; // the duck catches what was just added
 function add() {
   const c = st.choice; if (!c.size) { say('Chọn size cho bé trước nhé'); return false; }
   if (!put(c)) { say('Trong giỏ đã có hết số còn lại của size này'); return false; }
@@ -164,11 +181,11 @@ function add() {
 }
 Object.assign(acts, {
   cat: b => { st.cat = b.dataset.v; $$('[data-act=cat]').forEach(x => x.setAttribute('aria-pressed', x === b)); grid(); },
-  reset: () => { st.query = $('#q').value = ''; st.cat = 'Tất cả'; $$('[data-act=cat]').forEach((x, i) => x.setAttribute('aria-pressed', !i)); grid(); },
+  reset: () => { st.query = $('#q').value = ''; st.cat = 'Tất cả'; st.fit = false; st.kid = st.cost = ''; $('#onlyFit').checked = false; $('#forKid').value = $('#cost').value = ''; $$('[data-act=cat]').forEach((x, i) => x.setAttribute('aria-pressed', !i)); grid(); },
   pick: b => { const i = byId(b.dataset.id); if (st.choice?.id !== i.id) st.choice = startChoice(i); sheet.className = 'sheet'; sheet.innerHTML = closeBtn + `<div id="sheetBody">${sheetBody(i)}</div>`; sheet.showModal(); },
-  color: b => { const c = st.choice; c.color = +b.dataset.i; if (c.size && !left(byId(c.id), c.color, c.size)) c.size = null; paint(); refocus(b); },
+  color: b => { const i = byId(st.choice.id); wear(i, +b.dataset.i); const shown = i.shades[i.photos[+st.view.slice(1)]], next = photoFor(i, st.choice.color); if (shown !== st.choice.color && (shown !== undefined || i.shades[i.photos[next]] === st.choice.color)) st.view = 'p' + next; paint(); refocus(b); },
   size: b => { st.choice.size = +b.dataset.s; paint(); refocus(b); },
-  view: b => { st.view = b.dataset.v; paint(); refocus(b); },
+  view: b => { const i = byId(st.choice.id), c = i.shades[i.photos[+b.dataset.v.slice(1)]]; st.view = b.dataset.v; if (c !== undefined && hasAny(i, c)) wear(i, c); paint(); refocus(b); }, // looking at a yellow photo means wanting the yellow one
   add: () => { if (add()) { if (sheet.open) sheet.close(); say('Đã thêm vào giỏ', cheer(byId(st.choice.id))); } },
   buynow: () => { const c = st.choice; if (!c.size) { if (!sheet.open) $('#opts')?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); return say('Chọn size cho bé trước nhé'); } $$('dialog[open]').forEach(x => x.close()); nav.go(`/dat-hang?mua=${c.id}.${c.color}.${c.size}`); },
   polish: b => { st.polish = +b.dataset.i; document.body.classList.add('tinting'); lacquer(); $$('[data-act=polish]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
@@ -180,7 +197,7 @@ const shareUrl = () => { const c = st.choice; return `${location.origin}/sp/${c.
 function drawShare() {
   const c = st.choice, i = byId(c.id), url = shareUrl();
   sheet.innerHTML = closeBtn + `<div class="shareBox"><h2>Gửi món này cho người khác</h2>
-      <div class="sharePrev" style="background:${tint(i, c.color)}">${pic(i)}<div><b>${esc(i.name)}</b><span>${priceHtml(i)}</span></div></div>
+      <div class="sharePrev" style="background:${tint(i, c.color)}">${picIn(i, c.color)}<div><b>${esc(i.name)}</b><span>${priceHtml(i)}</span></div></div>
       <button class="who" data-act="withPick" aria-pressed="${withPick}"><i></i>Kèm màu ${PALETTE[c.color][0].toLowerCase()}${c.size ? `, size ${c.size}` : ''}</button>
       <div class="linkRow"><input id="shareUrl" readonly value="${esc(url)}" aria-label="Link sản phẩm"><button class="btn" data-act="copy">Chép link</button></div>
       <div class="shareTo">${navigator.share ? '<button class="pill" data-act="native">Zalo, Messenger, app khác</button>' : ''}<a class="pill" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}">Facebook</a></div></div>`;
@@ -263,7 +280,10 @@ acts.game = () => { const s = sizeFor(st.height), all = S.items.filter(i => hasS
 acts.fav = b => { const keep = play.pair[b.dataset.i], next = play.rest.shift(); if (next) { play.round++; +b.dataset.i ? play.pair = [next, keep] : play.pair = [keep, next]; } else play.pair = [keep]; drawGame(); $('.versus button,.won .btn', game).focus({ preventScroll: true }); };
 
 inputs.push(e => {
-  if (e.target.id === 'h') { st.height = +e.target.value; save('height', st.height); st.choice = null; measure(); }
+  if (e.target.id === 'h') { st.height = +e.target.value; save('height', st.height); kidTall(st.height); st.choice = null; measure(); }
+  if (e.target.id === 'onlyFit') { st.fit = e.target.checked; grid(); }
+  if (e.target.id === 'forKid') { st.kid = e.target.value; grid(); }
+  if (e.target.id === 'cost') { st.cost = e.target.value; grid(); }
   if (e.target.id === 'goTo') { save('to', { name: S.me?.name || '', phone: S.me?.phone || '', street: '', ...load('to', {}), area: e.target.value }); $('#when').innerHTML = whenHtml(byId(st.choice.id)); $('#goTo').focus(); }
   if (e.target.id === 'q') {
     if (!st.query && st.cat !== 'Tất cả') { st.cat = 'Tất cả'; $$('[data-act=cat]').forEach((x, i) => x.setAttribute('aria-pressed', !i)); }
