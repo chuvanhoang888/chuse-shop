@@ -7,9 +7,11 @@ import { st } from './shop.js';
 const PETS = { gau: 'Gấu', tho: 'Thỏ', meo: 'Mèo' }, MOST = 5;
 const read = () => { const l = load('kids', []); return Array.isArray(l) ? l.filter(k => k && typeof k.id === 'string' && typeof k.name === 'string' && k.h >= 75 && k.h <= 134 && Object.hasOwn(PETS, k.pet)).slice(0, MOST) : []; };
 let kids = read(), now = load('kid', ''), editing = null;
+export const kidsAll = () => kids;
+export const growRate = h => h < 85 ? 10 : 6; // cm a year, roughly
 export const kidNow = () => kids.find(k => k.id === now) || null;
 export const growKey = () => kidNow() ? 'grow.' + now : 'grow';
-export const kidTall = h => { const k = kidNow(); if (k) { k.h = h; save('kids', kids); } }; // the ruler moves the child it is set to
+export const kidTall = h => { const k = kidNow(); if (k) { k.h = h; k.at = Date.now(); save('kids', kids); } }; // the ruler moves the child it is set to
 export const kidsRow = () => `<div class="kidsRow" role="group" aria-label="Bé nhà mình">${kids.map(k => `<button data-act="kid" data-id="${k.id}" aria-pressed="${k.id === now}">${petHead(k.pet)}<span><b>${esc(k.name)}</b>${k.h} cm</span></button>`).join('')}${kidNow() ? `<button class="plainBtn" data-act="editKid" data-id="${now}">Sửa</button>` : ''}${kids.length < MOST ? `<button class="plainBtn" data-act="editKid" data-id="">${kids.length ? 'Thêm bé' : 'Lưu bé nhà mình'}</button>` : ''}</div>`;
 function wear(k) { now = k?.id || ''; save('kid', now); if (k) { st.height = k.h; save('height', k.h); } st.kid = k?.who || ''; st.choice = null; nav.draw(); }
 { const k = kidNow(); if (k) queueMicrotask(() => { st.height = k.h; st.kid = k.who || ''; }); }
@@ -25,6 +27,6 @@ Object.assign(acts, {
 });
 forms.kidForm = f => { const v = Object.fromEntries(new FormData(f)), name = v.name.trim(), h = +v.h;
   if (flag({ kname: !name && 'Ghi tên gọi ở nhà của bé.', kh: !(Number.isInteger(h) && h >= 75 && h <= 134) && 'Từ 75 đến 134 cm.' })) return;
-  const k = editing || { id: Math.random().toString(36).slice(2, 10) }, first = !editing && !kids.length; Object.assign(k, { name, h, pet: v.pet, who: v.who }); if (!editing) kids.push(k); save('kids', kids);
+  const k = editing || { id: Math.random().toString(36).slice(2, 10) }, first = !editing && !kids.length; Object.assign(k, { name, h, at: Date.now(), pet: v.pet, who: v.who }); if (!editing) kids.push(k); save('kids', kids);
   if (first && load('grow', []).length) save('grow.' + k.id, load('grow', [])); // heights kept before the child had a name
   sheet.close(); wear(k); say(`Đã chọn đồ theo ${name}`); };

@@ -81,9 +81,23 @@ export function dressPage(kind) {
   trim.hidden = !strip; if (!strip) trim.innerHTML = ''; else if (trim.dataset.k !== f.k || !trim.innerHTML) { trim.dataset.k = f.k; trim.innerHTML = f.fall + f.lights + f.show; }
   if (f && kind === 'detail') $('.stage')?.insertAdjacentHTML('afterbegin', f.fall);
 }
-export const giftArt = view(gift('#2f8650', '#ffd43b'), '-36 -50 72 76'), pocketArt = view(at(0, 0, 1, pocket, 8) + at(-24, 6, .8, pocket, -14), '-50 -36 88 72');
-// Fir and berries on top of a frame, in the Christmas weeks only.
-export const garland = () => feastNow()?.k !== 'noel' ? '' : `<svg class="garland" viewBox="0 0 120 34" aria-hidden="true">${many(13, i => `<path d="M${8 + i * 8.6} ${14 + Math.sin(i * .52) * 7}l-9-9M${8 + i * 8.6} ${14 + Math.sin(i * .52) * 7}l9-9M${8 + i * 8.6} ${14 + Math.sin(i * .52) * 7}l0 11" stroke="${i % 2 ? '#2f8650' : '#1d6a3a'}" stroke-width="6" stroke-linecap="round"/>`)}<circle cx="30" cy="20" r="5" fill="#ffd43b"/><circle cx="90" cy="20" r="5" fill="#ffd43b"/><path d="M60 20C44 6 36 12 40 22S54 26 60 20C76 6 84 12 80 22S66 26 60 20z" fill="#d9301a" stroke="#fff" stroke-width="2"/><circle cx="60" cy="20" r="5" fill="#fff"/></svg>`;
+const giftArt = view(gift('#2f8650', '#ffd43b'), '-36 -50 72 76');
+export const pocketArt = view(at(0, 0, 1, pocket, 8) + at(-24, 6, .8, pocket, -14), '-50 -36 88 72');
+// What sits on top of every frame: fir and a bow at Christmas, then something of its own for each season, clothespins on an ordinary day.
+const twig = (f, c) => `<path d="M8 20Q34 30 60 18T112 16M34 25l-8 7M50 22l6-13M78 14l8 12M96 15l-2-12" fill="none" stroke="${c}" stroke-width="4.500" stroke-linecap="round"/>${[[10, 18, .62], [27, 27, .8], [44, 20, .55], [57, 9, .85], [70, 18, .7], [86, 25, .8], [95, 5, .6], [110, 15, .7]].map(([x, y, s], i) => at(x, y, s, f, i * 25)).join('')}`;
+const TOP = {
+  noel: () => `${many(13, i => `<path d="M${8 + i * 8.6} ${14 + Math.sin(i * .52) * 7}l-9-9M${8 + i * 8.6} ${14 + Math.sin(i * .52) * 7}l9-9M${8 + i * 8.6} ${14 + Math.sin(i * .52) * 7}l0 11" stroke="${i % 2 ? '#2f8650' : '#1d6a3a'}" stroke-width="6" stroke-linecap="round"/>`)}<circle cx="30" cy="20" r="5" fill="#ffd43b"/><circle cx="90" cy="20" r="5" fill="#ffd43b"/><path d="M60 20C44 6 36 12 40 22S54 26 60 20C76 6 84 12 80 22S66 26 60 20z" fill="#d9301a" stroke="#fff" stroke-width="2"/><circle cx="60" cy="20" r="5" fill="#fff"/>`,
+  moi: () => `<path d="M2 6Q60 26 118 6" fill="none" stroke="#fff" stroke-width="2.500"/>${many(7, i => { const x = 9 + i * 17, y = 7.500 + 9.500 * (1 - ((x - 60) / 58) ** 2); return `<path d="M${x - 7} ${y}h14l-7 17z" fill="${['#ffd43b', '#ff8fa3', '#8ed3f7', '#fff'][i % 4]}"/>`; })}`,
+  sam: () => twig(dao, '#7a4a2a'),
+  tao: () => at(26, 20, .4, puff) + at(96, 20, .4, puff) + at(61, 14, .36, fish, -12),
+  tatnien: () => `<path d="M14 2Q60 18 106 2" fill="none" stroke="#ffce6a" stroke-width="2.500"/>` + at(24, 18, .5, lantern) + at(60, 23, .62, lantern) + at(96, 18, .5, lantern),
+  tet: () => twig(mai, '#5b2c14') + at(60, 22, .56, pocket, 8),
+  plain: () => [38, 82].map(x => `<rect x="${x - 6}" y="0" width="5.500" height="27" rx="2" fill="#e3ab63"/><rect x="${x + 1}" y="0" width="5.500" height="27" rx="2" fill="#c98b3f"/><path d="M${x - 7} 11h15" stroke="#7d86a8" stroke-width="3" stroke-linecap="round"/>`).join('')
+};
+export const garland = () => `<svg class="garland" viewBox="0 0 120 34" aria-hidden="true">${TOP[feastNow()?.k || 'plain']()}</svg>`;
+// The handle under a row of goods
+const THUMB = { moi: () => view(at(0, -8, 1.1, `${burst('#ffd43b')}<circle r="13" fill="#ff8fa3"/>`), '-36 -50 72 76'), sam: () => view(at(0, -10, 1.7, dao), '-36 -50 72 76'), tao: () => view(at(0, -8, .5, fish), '-52 -50 104 84'), tatnien: () => view(at(0, -8, 1, lantern), '-36 -50 72 84'), tet: () => view(at(0, -8, 1.1, chung), '-36 -50 72 84') };
+export const thumbArt = () => (THUMB[feastNow()?.k] || (() => giftArt))();
 const away = n => n > 0 ? `còn ${n} ngày` : n ? 'đang diễn ra' : 'hôm nay';
 // This feast first, then the next one, then Tết.
 export function feastSlides() {

@@ -10,8 +10,10 @@ import { codesFor } from './vouchers.js';
 import { KID, find } from './find.js';
 import { markSift, siftBox, sifted, unsift } from './sift.js';
 import { banners, newIn, watchSlides } from './banner.js';
-import { kidNow, kidTall, kidsRow } from './kids.js';
+import { growRate, kidNow, kidTall, kidsRow } from './kids.js';
 import { heroDress, wall, watchFall } from './feast.js';
+import { petBand } from './pet.js';
+import { birthCard, drawSoon, growSoon, outfit, see, seenRow } from './keep.js';
 import { drawTree, treeBand } from './tree.js';
 import { drawGrow, giraffeBand, outings, parentCorner, playroom, wardrobe } from './play.js';
 import { cards, deck, playIcon, roll } from './deck.js';
@@ -19,7 +21,7 @@ import { heart, heartBtn, isLiked, like } from './likes.js';
 import { fillReviews, reviewsBox, scoreLine } from './after.js';
 
 export const st = { height: load('height', 98), kid: '', fit: false, sort: '', cat: 'Tất cả', query: '', choice: null, view: 'p0', polish: 0, toShop: false, homeScroll: 0 };
-const sizeFor = h => +Object.keys(SIZE_INFO).find(s => h <= SIZE_INFO[s][1]) || 130;
+export const sizeFor = h => +Object.keys(SIZE_INFO).find(s => h <= SIZE_INFO[s][1]) || 130;
 const pegs = '<i class="peg"></i><i class="peg r"></i>';
 const badge = i => (off(i) ? `<span class="off">-${off(i)}%</span>` : '') + (i.prep ? '<span class="pre">Đặt trước</span>' : '');
 // The province is remembered with the delivery address, so it is asked once.
@@ -64,7 +66,7 @@ export function home() {
       <div class="ruler"><div class="marks" aria-hidden="true">${[80, 90, 100, 110, 120, 130].map(n => `<span style="left:${(n - 75) / 59 * 100}%">${n}</span>`).join('')}</div>
       <input id="h" type="range" min="75" max="134" value="${st.height}"></div>
     </section>
-    ${newIn(f, card)}${wardrobe()}${treeBand(card, () => st.height)}${sale.length ? `<section class="saleStrip ${wall()}"><div><h2>Săn sale</h2><p>${sale.length} món đang giảm</p><a class="pill" href="/sale">Xem tất cả</a></div><div class="deals">${sale.slice(0, 3).map(dealCard).join('')}</div></section>` : ''}
+    ${newIn(f, card)}${seenRow()}${petBand()}${growSoon()}${birthCard()}${wardrobe()}${treeBand(card, () => st.height)}${sale.length ? `<section class="saleStrip ${wall()}"><div><h2>Săn sale</h2><p>${sale.length} món đang giảm</p><a class="pill" href="/sale">Xem tất cả</a></div><div class="deals">${sale.slice(0, 3).map(dealCard).join('')}</div></section>` : ''}
     ${vids.length ? `<section class="band clips"><div class="bandHead"><h2>Lướt video, thấy thích thì mua</h2><button class="pill dark" data-act="feed">Mở toàn màn hình</button></div>
       <div class="strip">${vids.slice(0, 8).map((i, n) => `<button class="mini on" data-act="feed" data-i="${n}" aria-label="Xem video ${esc(i.name)}"><img src="${media(i.photos[0])}" alt="" loading="lazy"><span>${esc(i.name)}</span><b>${money(price(i))}</b></button>`).join('')}</div></section>` : ''}
     <section class="band" id="shop"><div class="bandHead"><h2 id="gridTitle" tabindex="-1"></h2><div class="chips" role="group" aria-label="Loại đồ">${['Tất cả', ...TYPES].map(c => `<button data-act="cat" data-v="${c}" aria-pressed="${c === st.cat}">${c}</button>`).join('')}</div></div>
@@ -78,7 +80,7 @@ export function measure() {
   const s = sizeFor(st.height), out = $('#hOut'); if (!out) return;
   out.textContent = st.height + ' cm'; const tag = $('.kidsRow [data-act=kid][aria-pressed=true] span'); if (tag) tag.lastChild.textContent = st.height + ' cm'; $('#hNote').textContent = `Size ${s}, khoảng ${SIZE_INFO[s][2]}`;
   $('#h').setAttribute('aria-valuetext', `${st.height} cm, size ${s}`);
-  drawGrow(); drawTree(); grid();
+  drawGrow(); drawTree(); drawSoon(); grid();
 }
 export function grid() {
   const box = $('#grid'); if (!box) return;
@@ -102,7 +104,7 @@ export function salePage() {
     ${list.length ? `<section class="band"><div class="grid">${list.map(card).join('')}</div></section>` : ''}
     ${S.settings.daily ? `<section class="pockets"><div class="heroText"><h2>Lục túi áo, mỗi ngày một voucher</h2><p>Ghé liên tục thì voucher lớn dần. Bỏ một ngày thì bắt đầu lại từ đầu.</p></div>
       ${lineUp(DAILY.map((v, i) => [v, DRAWN[i % DRAWN.length]]), ([v, art], i) => { const c = i === fresh ? 'got fresh' : i < d ? 'got' : i === d && open ? 'today' : 'wait'; return `<button class="swing ${c}" data-swing data-act="pocket" ${c === 'today' ? '' : 'disabled'} aria-label="Ngày ${i + 1}, voucher ${money(v)}${i < d ? ', đã nhận' : ''}">${pegs}${drawn(art)}${i === fresh ? `<span class="peek"><span>${duck('happy')}<b>${v / 1000}k</b></span><i></i></span>` : ''}<span class="tag">${i < d ? 'Đã nhận' : v / 1000 + 'k'}</span></button>`; })}
-      <p class="walletLine">${w?.vouchers.length ? `Bạn có ${w.vouchers.length} voucher, lớn nhất ${money(w.vouchers[0].value)}. Giỏ hàng tự dùng khi mua từ ${money(DAILY_MIN)} hàng của Chuse.` : `Dùng khi mua từ ${money(DAILY_MIN)} hàng của Chuse, trong 7 ngày.${S.me ? '' : ' Cần đăng nhập để giữ voucher.'}`}</p></section>` : ''}
+      <p class="walletLine">${w?.vouchers.length ? `Bạn có ${w.vouchers.length} voucher, lớn nhất ${money(w.vouchers[0].value)}. Giỏ hàng tự chọn khi đơn đủ mức.` : `Dùng khi mua từ ${money(DAILY_MIN)} hàng của Chuse, trong 7 ngày.${S.me ? '' : ' Cần đăng nhập để giữ voucher.'}`}</p></section>` : ''}
     <section class="rules">${offers('chuse').map(o => `<div><h3>${o}</h3><p>Tính trên hàng của Chuse. Shop khác gửi hàng riêng.</p></div>`).join('')}</section>`;
 }
 acts.pocket = b => S.me ? busy(b, async () => {
@@ -127,13 +129,13 @@ const options = (i, c) => { const n = c.size && left(i, c.color, c.size); return
       <p class="hint">${fitNote(c)}${n && n < 4 ? ` Chỉ còn ${n} cái.` : ''}</p></fieldset>`; };
 // Rough growth estimate: about 10 cm a year under 85 cm tall, about 6 cm a year after.
 function lasting(i) {
-  const h = st.height, rate = h < 85 ? 10 : 6, months = cm => Math.max(0, Math.round(cm / rate * 12)), now = new Date();
+  const h = st.height, rate = growRate(h), months = cm => Math.max(0, Math.round(cm / rate * 12)), now = new Date();
   const when = m => { const d = new Date(now.getFullYear(), now.getMonth() + m, 1); return `tháng ${d.getMonth() + 1}/${d.getFullYear()}`; };
   const rows = sizesOf(i).filter(s => hasSize(i, s) && SIZE_INFO[s][1] >= h).slice(0, 2).map(s => [s, months(SIZE_INFO[s][0] - h), months(SIZE_INFO[s][1] + 1 - h)]);
   return rows.length ? `<h2 class="later">Mặc được bao lâu</h2><div class="grow">${rows.map(([s, a, b]) => `<div><b>Size ${s}</b><p>${a ? `Vừa từ khoảng <strong>${when(a)}</strong>` : '<strong>Vừa ngay bây giờ</strong>'}</p><p>Mặc được khoảng ${b - a} tháng, tới ${when(b)}</p></div>`).join('')}</div><p class="hint">Ước tính cho bé cao ${h} cm, lớn khoảng ${rate} cm mỗi năm. Mỗi bé lớn nhanh chậm khác nhau.</p>` : '';
 }
 export function detail(i, params) {
-  if (st.choice?.id !== i.id) choose(i);
+  see(i.id); if (st.choice?.id !== i.id) choose(i);
   const c = +params?.get('mau'), z = +params?.get('size'); // from a shared link
   if (params?.has('mau') && i.colors.includes(c)) { st.choice = { id: i.id, color: c, size: [z, sizeFor(st.height)].find(s => left(i, c, s) > 0) ?? null }; st.view = 'p' + photoFor(i, c); }
   const s = S.shops[i.shop], also = S.items.filter(x => x.id !== i.id).sort((a, b) => (a.cat === i.cat) - (b.cat === i.cat)).slice(0, 4), gone = !sizesOf(i).some(z => hasSize(i, z));
@@ -152,11 +154,11 @@ export function detail(i, params) {
         <p class="hint">Nhận hàng, xem hàng rồi mới trả tiền.</p><div class="askRow"><a class="pill" href="/tin-nhan/${i.shop}?mon=${i.id}">Nhắn shop</a></div>${i.shop === 'chuse' ? '' : `<button class="plainBtn report" data-act="report" data-id="${i.id}">Báo cáo món này</button>`}
       </section>
     </div>
-    <section class="band facts">
+    <div id="outfit"></div><section class="band facts">
       <div><h2>Vải và cách giặt</h2><dl><dt>Chất liệu</dt><dd>${esc(i.fabric) || 'Chưa ghi'}</dd><dt>Giặt</dt><dd>${esc(i.wash) || 'Chưa ghi'}</dd><dt>Loại</dt><dd>${i.cat}</dd><dt>Dành cho</dt><dd>${KID[i.kid] || 'Bé trai và bé gái'}</dd></dl>${lasting(i)}</div>
       <div><h2>Bảng size</h2><table><thead><tr><th>Size</th><th>Cao</th><th>Nặng</th><th>Tuổi</th></tr></thead><tbody>${sizesOf(i).map(s => `<tr class="${s === sizeFor(st.height) ? 'mine' : ''}"><th>${s}</th><td>${SIZE_INFO[s][0]}–${SIZE_INFO[s][1]} cm</td><td>${SIZE_INFO[s][3]}</td><td>${SIZE_INFO[s][2]}</td></tr>`).join('')}</tbody></table><p class="hint">Hàng tô vàng là size của bé cao ${st.height} cm. Mỗi bé mỗi khác, đo bé trước khi chọn.</p></div>
     </section>
-    ${reviewsBox(i)}${also.length ? `<section class="band"><div class="bandHead"><h2>Phối cùng</h2></div><div class="grid four">${also.map(card).join('')}</div></section>` : ''}
+    ${reviewsBox(i)}${also.length ? `<section class="band"><div class="bandHead"><h2>Phối cùng</h2></div><div class="grid four">${also.map(card).join('')}</div></section>` : ''}${seenRow(i.id)}
     <div class="sticky"><div><b>${money(price(i))}</b><span id="stickyNote"></span></div>${gone ? '<button class="btn" disabled>Hết hàng</button>' : '<div class="buyPair"><button class="btn ghost" data-act="add">Thêm vào giỏ</button><button class="btn" data-act="buynow">Mua ngay</button></div>'}</div>`;
   paint(); fillReviews(i);
 }
@@ -167,7 +169,7 @@ function paint() {
   if (!$('#art') || location.pathname !== '/sp/' + i.id) return;
   $('.stage').style.background = tint(i, c.color);
   if (i.photos.length) deck($('#art'), i, clips().indexOf(i), st.view, turnTo); else $('#art').innerHTML = lineUp([i], () => `<div class="swing" data-swing>${pegs}${pic(i)}</div>`);
-  $('#opts').innerHTML = options(i, c); $('#stickyNote').textContent = c.size ? `${PALETTE[c.color][0]}, size ${c.size}` : 'Chưa chọn size';
+  $('#opts').innerHTML = options(i, c); outfit(); $('#stickyNote').textContent = c.size ? `${PALETTE[c.color][0]}, size ${c.size}` : 'Chưa chọn size';
   const all = cards(i);
   $('#views').innerHTML = all.map(v => { const f = v === 'v' ? i.photos[0] : i.photos[+v.slice(1)], shade = i.shades[f]; return `<button data-act="view" data-v="${v}" aria-pressed="${v === st.view}" aria-label="${v === 'v' ? 'Video' : `Ảnh ${+v.slice(1) + 1}${shade === undefined ? '' : `, màu ${PALETTE[shade][0]}`}`}"><img src="${media(f)}" alt="">${v === 'v' ? playIcon : ''}</button>`; }).join('');
   $('#views').hidden = all.length < 2; const lit = $('#views [aria-pressed=true]'), row = $('#views'); if (lit) row.scrollLeft = lit.offsetLeft - (row.clientWidth - lit.offsetWidth) / 2; nav.sway();

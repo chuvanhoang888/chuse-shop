@@ -1,6 +1,7 @@
 // Notices and chat.
 import { S, $, acts, api, busy, esc, forms, inputs, load, main, media, nav, refresh, save, say, sendFile, show, when } from './core.js';
 
+import { allowSteps } from './allow.js';
 import { ACCEPT } from './rules.js';
 
 /* ---------- Notices ---------- */
@@ -46,10 +47,13 @@ export async function fillPush() {
   const sound = orders ? `<button class="plainBtn" data-act="ting" aria-pressed="${loud()}">Tiếng “ting” khi có đơn: ${loud() ? 'bật' : 'tắt'}</button>` : '';
   boxHtml = !can ? `<div class="payBox"><b>${shop ? ask : 'Muốn điện thoại báo khi có tin mới?'}</b><p>${phone ? 'Bấm Chia sẻ, chọn “Thêm vào MH chính”, rồi mở Chuse từ biểu tượng đó.' : 'Trình duyệt này chưa hỗ trợ. Dùng Chrome, Edge hoặc Firefox nhé.'}</p>${more}</div>`
     : on ? (shop && !orders ? '' : '<p class="pushOn">Máy này đang nhận báo. <button class="pill" data-act="pushTry">Gửi thử</button> <button class="plainBtn" data-act="pushOff">Tắt</button></p>')
-    : Notification.permission === 'denied' ? `<div class="payBox"><b>Trình duyệt đang chặn báo tin từ Chuse</b><p>Mở cài đặt trang web trong trình duyệt, cho phép thông báo rồi tải lại.</p>${more}</div>`
+    : Notification.permission === 'denied' ? `<div class="payBox"><b>Trình duyệt đang chặn báo tin từ Chuse</b><p>Mở lại theo ${allowSteps(navigator.userAgent).length} bước:</p><ol>${allowSteps(navigator.userAgent).map(s => `<li>${s}</li>`).join('')}</ol>${more}</div>`
     : `<div class="payBox"><b>${ask}</b><p>${shop ? `Có đơn là máy báo ngay, không cần mở sẵn web. Quá ${ACCEPT} ngày không nhận thì đơn tự hủy.` : 'Không cần mở sẵn web.'}</p><span><button class="pill dark" data-act="pushOn">Bật báo tin</button> ${more}</span></div>`;
   boxHtml += sound; if (rest()) boxHtml = ''; show('#pushBox', boxHtml);
 }
+let perm = can ? Notification.permission : ''; // the box follows a change made in the browser's own settings, without a reload
+const recheck = () => { if (!can || Notification.permission === perm) return; const was = perm; perm = Notification.permission; if ($('#pushBox')) { fillPush(); if (was === 'denied') say('Đã mở quyền. Bấm “Bật báo tin” là xong'); } };
+if (can) { navigator.permissions?.query({ name: 'notifications' }).then(p => { p.onchange = recheck; }, () => {}); addEventListener('focus', recheck); addEventListener('visibilitychange', recheck); }
 acts.pushLater = () => { save('pushLater', Date.now() + 864e5); fillPush(); };
 acts.pushTry = b => busy(b, async () => { const { sent } = await api('POST', 'push/test'); say(sent ? 'Đã gửi. Chờ vài giây; không thấy thì xem cài đặt thông báo của máy' : 'Chưa gửi được. Tắt rồi bật lại báo tin nhé'); });
 const key = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));

@@ -4,6 +4,7 @@ import { detail, home, nail, salePage, shopPage, soonPage, st, untilMidnight } f
 import { checkout, orderPage, sync } from './cart.js';
 import { accountPage } from './me.js';
 import { joinLikes } from './likes.js';
+import { joinPet } from './pet.js';
 import { sellPage } from './sell.js';
 import { deskPage } from './desk.js';
 import { chatPage, check, newsPage } from './talk.js';
@@ -128,6 +129,7 @@ let seen = Date.now();
 addEventListener('visibilitychange', async () => { if (document.hidden) { seen = Date.now(); return; } if (Date.now() - seen < 12e4) return; try { await refresh(); sync(); badges(); if (['home', 'sale', 'detail', 'front'].includes(kind) && !$('dialog[open]')) render(true); } catch { /* next visit */ } });
 matchMedia('(max-width:700px)').addEventListener('change', () => { if (kind === 'home') render(true); });
 
-async function start() { try { await refresh(); await joinLikes(); render(); sync(); check(); } catch (e) { main.innerHTML = `<section class="band"><h1>Chưa vào được Chuse</h1><p>${esc(e.message)}</p><button class="pill dark gap" data-act="start">Thử lại</button></section>`; } }
+async function start() { try { await refresh(); await joinLikes(); await joinPet(); render(); sync(); check(); } catch (e) { main.innerHTML = `<section class="band"><h1>Chưa vào được Chuse</h1><p>${esc(e.message)}</p><button class="pill dark gap" data-act="start">Thử lại</button></section>`; } }
 acts.start = b => busy(b, start);
+window.chuseUp?.(); // every file arrived and fits together, see start.js
 start();

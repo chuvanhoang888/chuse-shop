@@ -6,7 +6,7 @@ import { strike } from './strikes.js';
 import { ASKED, STRIKES, WHY_CANCEL, photoFor } from '../public/rules.js';
 import { eta, isNear, prepOf } from '../public/places.js';
 import { findCode } from './codes.js';
-import { DAILY, DAILY_MIN, account, dayKey, fullPromos, money, priceOf } from '../public/price.js';
+import { DAILY, account, dayKey, fullPromos, money, priceOf } from '../public/price.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const MOST = 30;
@@ -42,8 +42,8 @@ export async function place(request, env, me) {
   const extra = async id => {
     const p = chosen[id]; if (typeof p !== 'string' || p === 'none' || p === 'shop') return [];
     if (p.startsWith('ma:')) { await limit(env, 'code:' + ip(request), 30, 10); let c; try { c = await findCode(env, p.slice(3), me, to.phone); } catch (e) { throw no(id, e.message); } if (c.shop !== id) throw no(id); return [{ ...c, id: p, kind: 'code' }]; }
-    const v = me && id === 'chuse' && await env.DB.prepare('SELECT v.id, v.value FROM vouchers v WHERE v.id = ? AND v.user_id = ? AND v.till >= ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.voucher_id = v.id)').bind(p, me.id, dayKey()).first(); if (!v) throw no(id);
-    return [{ ...v, kind: 'day', min: DAILY_MIN }];
+    const v = me && id === 'chuse' && await env.DB.prepare('SELECT v.id, v.value, v.min FROM vouchers v WHERE v.id = ? AND v.user_id = ? AND v.till >= ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.voucher_id = v.id)').bind(p, me.id, dayKey()).first(); if (!v) throw no(id);
+    return [{ ...v, kind: 'day' }];
   };
   const now = Date.now(), jobs = []; let total = 0;
   for (const id of [...new Set(lines.map(l => l.item.shop))]) {
@@ -145,8 +145,8 @@ export async function answerCancel(request, env, me, which, id) {
 
 /* ---------- Daily voucher: one a day, bigger each day in a row. Needs an account, or people could farm it ---------- */
 export async function wallet(env, me) {
-  const last = await env.DB.prepare('SELECT day, run FROM vouchers WHERE user_id = ? ORDER BY day DESC LIMIT 1').bind(me.id).first();
-  const { results } = await env.DB.prepare('SELECT id, value, till FROM vouchers v WHERE user_id = ? AND till >= ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.voucher_id = v.id) ORDER BY value DESC, till').bind(me.id, dayKey()).all();
+  const last = await env.DB.prepare('SELECT day, run FROM vouchers WHERE user_id = ? AND kind = \'day\' ORDER BY day DESC LIMIT 1').bind(me.id).first();
+  const { results } = await env.DB.prepare('SELECT id, value, till, kind, min FROM vouchers v WHERE user_id = ? AND till >= ? AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.voucher_id = v.id) ORDER BY value DESC, till').bind(me.id, dayKey()).all();
   const today = last?.day === dayKey(), on = today || last?.day === dayKey(-1);
   return { vouchers: results, today, run: on ? (today ? last.run : last.run % DAILY.length) : 0 }; // run: days already collected in a row
 }

@@ -4,12 +4,15 @@ import { feeRows } from './fees.js';
 import { openReturns } from './after.js';
 import { THEMES } from '../public/calendar.js';
 import { DAY, STRIKES } from '../public/rules.js';
-import { Fail, bad, body, itemsOf, json, phone, settings, text, unpackShop } from './lib.js';
+import { SHOWS, fullShows } from '../public/shows.js';
+import { promoErr } from '../public/price.js';
+import { showStats } from './keep.js';
+import { Fail, bad, body, itemsOf, json, phone, settings, text, unpackShop, whole } from './lib.js';
 
 export async function overview(env) {
   const [items, shops, n, reports] = await Promise.all([itemsOf(env, "i.shop_id != 'chuse' AND i.status IN ('wait', 'live', 'back')"),
     env.DB.prepare("SELECT s.*, (SELECT COUNT(*) FROM orders o WHERE o.shop_id = s.id) AS orders, (SELECT COALESCE(SUM(points), 0) FROM strikes k WHERE k.shop_id = s.id AND k.created > ?) AS points, (SELECT COALESCE(SUM(fee), 0) FROM orders o WHERE o.shop_id = s.id AND o.state = 'done') AS fees FROM shops s WHERE s.id != 'chuse' ORDER BY s.state = 'wait' DESC, s.created DESC").bind(Date.now() - STRIKES.days * DAY).all(), settings(env), env.DB.prepare('SELECT item_id, reason, note, created FROM reports WHERE open = 1 ORDER BY created DESC LIMIT 1000').all()]);
-  return json({ fees: await feeRows(env), returns: await openReturns(env), items: items.map(i => ({ ...i, reports: reports.results.filter(r => r.item_id === i.id) })), shops: shops.results.map(unpackShop), settings: n });
+  return json({ fees: await feeRows(env), returns: await openReturns(env), stats: await showStats(env), items: items.map(i => ({ ...i, reports: reports.results.filter(r => r.item_id === i.id) })), shops: shops.results.map(unpackShop), settings: n });
 }
 export async function judgeItem(request, env, id) {
   const b = await body(request), ok = b.ok === true, reason = ok ? '' : text(b.reason, 200, 5, 'Ghi lý do để shop biết đường sửa.');
@@ -42,6 +45,16 @@ export async function saveSettings(request, env) {
     return { id: l.id, bg: l.bg, name: text(l.name, 20, 2, 'Tên ngành cần ít nhất 2 chữ cái.'), types: (Array.isArray(l.types) ? l.types : []).map(t => text(t, 30)).filter(Boolean).slice(0, 6) };
   });
   if ('theme' in b) { if (typeof b.theme !== 'string' || !Object.hasOwn(THEMES, b.theme)) throw bad('Chưa có giao diện này.'); next.theme = b.theme; }
+  if ('shows' in b) { // only the programmes sent are changed
+    next.shows = fullShows((await settings(env)).shows); const day = v => { if (v !== '' && (!/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v)))) throw bad('Ngày chưa đúng.'); return v; };
+    for (const [k, v] of Object.entries(b.shows && typeof b.shows === 'object' ? b.shows : {})) {
+      if (!Object.hasOwn(SHOWS, k) || !v || typeof v !== 'object') throw bad('Không có chương trình này.'); const s = next.shows[k];
+      if ('state' in v) { if (!['run', 'hide', SHOWS[k].rest && 'rest'].includes(v.state)) throw bad('Trạng thái chưa đúng.'); s.state = v.state; }
+      for (const d of ['from', 'till']) if (d in v) s[d] = day(v[d]);
+      if (s.from && s.till && s.till < s.from) throw bad('Ngày kết thúc phải sau ngày bắt đầu.');
+      if (k === 'birth' && ('value' in v || 'min' in v)) { Object.assign(s, { value: whole(v.value ?? s.value, 1000, 500000, 'Quà từ 1.000đ đến 500.000đ.'), min: whole(v.min ?? s.min, 0, 1e8, 'Ghi đơn tối thiểu.') }); const wrong = promoErr.voucher(s); if (wrong) throw bad(wrong); }
+    }
+  }
   if ('phone' in b) next.phone = b.phone ? phone(b.phone) : ''; // the number buyers see on Chuse's own orders
   if ('phone' in next) await env.DB.prepare("UPDATE shops SET phone = ? WHERE id = 'chuse'").bind(next.phone).run();
   if ('bank' in b) next.bank = text(b.bank, 200); // where shops send the fee; only shops see it

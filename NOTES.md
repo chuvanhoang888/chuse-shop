@@ -96,11 +96,20 @@ Nằm trong `web/public/play.js`, hình vẽ bằng SVG của Chuse, không dùn
 
 - Slider đầu trang và hàng "Đồ mới về" nằm ở `public/banner.js`, dùng chung bộ trượt `public/slide.js`. Nội dung slider theo mùa lấy từ `public/feast.js`.
 - Màu và khung của từng mùa là các lớp `.w-noel`, `.w-moi`, `.w-tao`, `.w-tatnien`, `.w-tet` trong `style.css`; nền len ở `knit.svg`.
+- Hoa văn tường, khung thẻ và dải phong cảnh dưới slider của từng mùa nằm trong `web/public/scene` (`wall-*`, `frame-*`, `floor-*`), sinh ra bằng `node tools/scenery.mjs` chạy trong `web/`. Đừng sửa tay file svg. Vật treo trên khung là `TOP` và cục kéo của hàng trượt là `THUMB` trong `public/feast.js`.
 - Các trang khác của khách (sale, trang món, shop, tài khoản, đặt hàng, tin nhắn, chính sách) mặc theo mùa qua `dressPage` trong `public/feast.js`. Trang bán hàng, quản trị và nail không đổi.
 - Mọi hàng trượt ngang kéo được bằng chuột và có nút mũi tên khi rê chuột vào: `public/pull.js`, tự áp cho hàng mới, không cần khai báo.
 - Quản trị viên chọn giao diện ở `/quan-tri/giao-dien`, lưu trong `settings.theme`. `auto` đổi theo ngày. Danh sách ở `THEMES` trong `public/calendar.js`. Xem thử bằng `/?giaodien=tet`. Bật một mùa khi chưa tới ngày thì chữ trên web ghi là sắp tới, không ghi sai ngày.
 - Vịt Chuse trên web là vịt trắng 3D, ảnh trong `web/public/duck` (`plain`, `noel`, `moi`, `tet`, kèm `-lid` là mắt nhắm để chớp). Dựng bằng `web/tools/duck3d.mjs`. Dịp Tết vịt đội khăn đóng xếp nếp chữ nhân, mặc áo dài.
 - Bộ lọc giá, tuổi, bé trai/gái, màu ở `public/sift.js`. Đổi mốc giá thì sửa danh sách trong file này.
+
+## Chương trình giữ khách
+
+- Quản trị viên bật, tạm dừng, ẩn, hẹn ngày ở `/quan-tri/chuong-trinh` (`public/deskshow.js`). Lưu trong `settings.shows`; danh sách, trạng thái và mốc mở đồ của vịt ở `public/shows.js`. Máy chủ tự kiểm tra trạng thái, không chỉ ẩn trên trang.
+- Nuôi vịt (`public/pet.js`, `src/keep.js`): ăn một lần mỗi ngày theo giờ Việt Nam, bỏ ngày nào cũng không mất gì, không tặng tiền. Chưa đăng nhập thì vịt nằm trên máy, đăng nhập thì chuyển vào tài khoản (tối đa 60 ngày).
+- Quà sinh nhật: chỉ lưu tháng sinh, mỗi tài khoản một voucher mỗi năm, báo lúc 9 giờ sáng trong tháng đó. Mặc định đang ẩn vì Chuse chịu tiền. Biết trước: một người mở nhiều tài khoản thì nhận được nhiều quà.
+- Nhắc lên size, phối cả bộ, vừa xem (`public/keep.js`) tính trên máy khách. Lên size chỉ là ước tính: 10 cm mỗi năm khi bé dưới 85 cm, 6 cm mỗi năm khi cao hơn.
+- Bản này có migration `0013_shows.sql`: chạy `npm run db:live` trước `npm run deploy`.
 
 ## Ảnh và video của món
 
@@ -149,6 +158,7 @@ Khi đưa lên mạng: bật xác thực hai lớp cho Cloudflare và GitHub, d�
 
 - Địa chỉ tạm: https://chuse-shop.chuse-shop.workers.dev (lên mạng 24/12/2026). Database và kho ảnh trên mạng tách riêng với dữ liệu ở máy.
 - Chỉ dùng tài khoản Cloudflare riêng của chủ shop. `account_id` trong `wrangler.jsonc` khóa vào tài khoản đó, đăng nhập nhầm tài khoản khác thì lệnh báo lỗi.
+- Khoảng một phút sau khi cập nhật, mạng có thể trả lẫn file cũ và mới. `public/start.js` tự tải lại trang tối đa 6 lần khi gặp lỗi này.
 - Cập nhật web: trong thư mục `web`, chạy `npm test`, rồi `npm run db:live` nếu có migration mới, rồi `npm run deploy`.
 - Tạo quản trị viên trên mạng: đăng ký trên web trước, rồi `npm run admin -- <số điện thoại> --live`.
 - Đừng đổi `preview_database_id`: dữ liệu ở máy lưu theo mã này, đổi là web ở máy trông như trống.

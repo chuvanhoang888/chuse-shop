@@ -31,7 +31,7 @@
   <a class="icon bell" href="/thong-bao" aria-label="Thông báo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/></svg><b class="need" hidden></b></a>
   <a class="icon meLink" href="/tai-khoan" aria-label="Tôi: đơn hàng, yêu thích, voucher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg><span>Tôi</span></a>
   <button class="icon cartBtn" data-act="cart" aria-label="Mở giỏ hàng">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 8a3 3 0 016 0"/></svg><b class="count" hidden></b>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="load" d="M5.600 6.500H22l-2.200 8.500H7.300z"/><path d="M1.500 3H4.800l2.500 12h12.500L22 6.500H5.600M10.300 6.500l.9 8.500M16.900 6.500L16 15"/><circle cx="9" cy="19.700" r="1.700"/><circle cx="18" cy="19.700" r="1.700"/></svg><span>Giỏ</span><b class="count" hidden></b>
   </button>
 </header>
 
@@ -60,6 +60,7 @@
 <div id="orderPop" popover="manual" role="alert"></div>
 <div id="toast" popover="manual" role="status"></div>
 <noscript>Chuse Shop cần bật JavaScript để chạy.</noscript>
+<script src="/start.js"></script>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

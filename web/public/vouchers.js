@@ -1,6 +1,6 @@
 // One voucher per parcel. The best one is chosen for the buyer; they can open the sheet to change it or type a code.
 import { S, $, acts, api, busy, calm, closeBtn, dayText, esc, forms, inputs, load, money, save, say, sheet, show } from './core.js';
-import { DAILY_MIN, dayKey } from './price.js';
+import { dayKey } from './price.js';
 import { duck } from './art.js';
 
 export const hooks = { part: null, paint: null }; // set by cart.js: the parcel on screen, and how to redraw it
@@ -9,7 +9,7 @@ const picks = {}; // shop id: chosen voucher id, or 'none'. Missing means "the b
 export const pickOf = shop => picks[shop];
 const usable = c => c.till >= dayKey() && !spent.includes(c.code);
 export const codesFor = shop => [...new Map([...typed, ...S.codes].filter(c => c.shop === shop && usable(c)).map(c => [c.code, c])).values()];
-export const extras = shop => [...(shop === 'chuse' && S.wallet ? S.wallet.vouchers.map(v => ({ ...v, kind: 'day', min: DAILY_MIN })) : []), ...codesFor(shop).map(c => ({ ...c, id: 'ma:' + c.code, kind: 'code' }))];
+export const extras = shop => [...(shop === 'chuse' && S.wallet ? S.wallet.vouchers.map(v => ({ ...v, kind: 'day', gift: v.kind === 'gift' })) : []), ...codesFor(shop).map(c => ({ ...c, id: 'ma:' + c.code, kind: 'code' }))];
 export function refused(shop, id) { // the server said no: stop offering it here
   delete picks[shop]; if (id?.startsWith('ma:')) used(id);
 }
@@ -32,7 +32,7 @@ export function vouRow(a, named) { // the line in the cart and at checkout that 
   return `<button type="button" class="vouRow ${a.voucher ? 'on' : ''}" data-act="vouchers" data-id="${a.id}" aria-haspopup="dialog">${ticket}<span><b>${name}${a.voucher ? `Giảm ${money(a.voucher)}` : 'Chọn hoặc nhập voucher'}</b><small>${note}</small></span><em>${a.voucher ? 'Đổi' : 'Chọn'}</em></button>`;
 }
 const card = (a, v) => { const on = v.id === a.voucherId, had = v.min - v.need;
-  return `<button type="button" class="vou" data-act="useV" data-id="${a.id}" data-v="${v.id}" aria-pressed="${on}" ${v.save ? '' : 'disabled'}><span class="vouBig"><small>Giảm</small>${big(v.value)}</span><span class="vouText"><b>Đơn từ ${money(v.min)}${v.id === a.best ? ' <mark>Lợi nhất</mark>' : ''}</b><span>${v.kind === 'code' ? `Mã ${v.code}` : KIND[v.kind]}${v.till ? `, ${v.till === dayKey() ? 'hết hạn hôm nay' : 'đến ' + dayText(v.till)}` : ''}</span>${v.need ? `<small>Thêm ${money(v.need)} nữa là dùng được</small><i class="vouBar"><i style="width:${Math.max(4, had / v.min * 100)}%"></i></i>` : ''}</span><i class="dot"></i></button>`; };
+  return `<button type="button" class="vou" data-act="useV" data-id="${a.id}" data-v="${v.id}" aria-pressed="${on}" ${v.save ? '' : 'disabled'}><span class="vouBig"><small>Giảm</small>${big(v.value)}</span><span class="vouText"><b>Đơn từ ${money(v.min)}${v.id === a.best ? ' <mark>Lợi nhất</mark>' : ''}</b><span>${v.kind === 'code' ? `Mã ${v.code}` : v.gift ? 'Quà sinh nhật bé' : KIND[v.kind]}${v.till ? `, ${v.till === dayKey() ? 'hết hạn hôm nay' : 'đến ' + dayText(v.till)}` : ''}</span>${v.need ? `<small>Thêm ${money(v.need)} nữa là dùng được</small><i class="vouBar"><i style="width:${Math.max(4, had / v.min * 100)}%"></i></i>` : ''}</span><i class="dot"></i></button>`; };
 function draw(shop) {
   const a = hooks.part(shop); if (!a) return sheet.close();
   const list = [...a.offers].sort((x, y) => y.save - x.save || x.need - y.need), daily = shop === 'chuse' && S.settings.daily && !S.wallet?.today;

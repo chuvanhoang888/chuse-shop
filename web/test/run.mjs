@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { isLocal, photoFor } from '../public/rules.js';
 import { plainCut } from '../public/cutout.js';
 import { find, readQuery } from '../public/find.js';
+import { allowSteps } from '../public/allow.js';
+import { GUEST_FED, SHOWS, STAGES, WEAR, canWear, fullShows, stageOf, stateOf } from '../public/shows.js';
 import { THEMES, ahead, feastOf, lookOf, plus, tetIn, vnToday } from '../public/calendar.js';
 
 const DIR = '.wrangler/test', PORT = 8799, BASE = `http://localhost:${PORT}`, W = 'node_modules/wrangler/bin/wrangler.js';
@@ -188,6 +190,41 @@ try {
     assert.equal((await buyer('GET', '/api/boot')).data.wallet.vouchers.length, 0);
     await buyer('POST', `/api/orders/${o.data.grp}/cancel`, { id: o.data.orders[0].id }); assert.equal((await buyer('GET', '/api/boot')).data.wallet.vouchers.length, 1, 'hủy đơn thì trả voucher');
   });
+  await check('chương trình cho khách: bật, dừng, ẩn, hẹn ngày', async () => {
+    const D = '2027-03-10', at = o => stateOf({ state: 'run', from: '', till: '', ...o }, D);
+    assert.deepEqual([at({}), at({ state: 'rest' }), at({ state: 'hide', from: '2027-03-01' }), at({ from: '2027-03-11' }), at({ from: D }), at({ till: D }), at({ till: '2027-03-09' })], ['run', 'rest', 'hide', 'soon', 'run', 'run', 'over']);
+    assert.equal(stageOf(0)[1], STAGES[0][1]); assert.equal(stageOf(4)[1], STAGES[1][1]); assert.equal(stageOf(999)[1], STAGES.at(-1)[1]); assert.equal(canWear('no', 1), false); assert.equal(canWear('no', 2), true); assert.equal(canWear('constructor', 99), false); assert.equal(fullShows().birth.state, 'hide', 'quà tốn tiền thì chờ admin bật');
+    const set = shows => admin('POST', '/api/admin/settings', { shows });
+    for (const bad of [{ la: { state: 'run' } }, { constructor: { state: 'run' } }, { pet: { state: 'x' } }, { grow: { state: 'rest' } }, { pet: { from: '2027-13-40' } }, { pet: { till: 5 } }, { pet: { from: '2027-02-02', till: '2027-01-01' } }, { birth: { value: 100 } }, { birth: { value: 900000, min: 9000000 } }, { birth: { value: 50000, min: 60000 } }, { pet: 1 }]) assert.equal((await set(bad)).status, 400, JSON.stringify(bad));
+    assert.equal((await seller('POST', '/api/admin/settings', { shows: { pet: { state: 'hide' } } })).status, 403);
+    const r = await set({ pet: { state: 'hide' } }); assert.equal(r.data.settings.shows.pet.state, 'hide'); assert.equal(r.data.settings.shows.seen.state, 'run', 'chỉ đổi chương trình được gửi'); assert.deepEqual(Object.keys(r.data.settings.shows), Object.keys(SHOWS));
+    assert.equal((await buyer('GET', '/api/boot')).data.pet, null); assert.equal((await buyer('POST', '/api/pet/feed')).status, 409); await set({ pet: { state: 'run' } });
+  });
+  await check('chỉ cách mở lại thông báo theo loại máy', () => {
+    const W = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ', K = 'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Safari/537.36', mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ';
+    for (const [ua, re] of [[W + K, /Cài đặt trang web/], [W + K + ' Edg/143.0', /Cài đặt trang web/], [mac + K, /Cài đặt trang web/], [mac + 'AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15', /Safari/], [W + 'Gecko/20100101 Firefox/145.0', /dấu ×/], ['Mozilla/5.0 (Linux; Android 15) ' + K, /Quyền/], ['Mozilla/5.0 (Android 15; Mobile) Firefox/145.0', /ổ khóa/], ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', /Cài đặt của máy/], ['', /Cài đặt trang web/]]) { const s = allowSteps(ua); assert.equal(s.length, 3); assert.match(s.join(' '), re, ua); }
+  });
+  await check('nuôi vịt: mỗi ngày một lần, mở đồ theo số ngày', async () => {
+    assert.equal((await guest('POST', '/api/pet/feed')).status, 401); assert.equal((await buyer('GET', '/api/boot')).data.pet.fed, 0);
+    const many = await Promise.all([1, 2, 3, 4].map(() => buyer('POST', '/api/pet/feed'))); assert.deepEqual(many.map(r => r.status).sort(), [200, 409, 409, 409]); assert.equal((await buyer('GET', '/api/boot')).data.pet.fed, 1);
+    assert.equal((await buyer('POST', '/api/pet', { wear: 'mien' })).status, 400); assert.equal((await buyer('POST', '/api/pet', { name: 'Bông', wear: 'plain' })).data.pet.name, 'Bông');
+    const j = await other('POST', '/api/pet/join', { name: 'Na', fed: 5000, last: '2099-01-01', wear: 'mien' }); assert.deepEqual([j.data.pet.fed, j.data.pet.last, j.data.pet.wear], [GUEST_FED, '', 'plain']); assert.equal((await other('POST', '/api/pet', { wear: WEAR.at(-1)[0] })).status, 200);
+    assert.equal((await other('POST', '/api/pet/join', { name: 'Khác', fed: 2, last: '' })).data.pet.fed, GUEST_FED, 'không mất ngày đã nuôi'); assert.equal((await other('POST', '/api/pet/join', { fed: -1 })).status, 400);
+    await admin('POST', '/api/admin/settings', { shows: { pet: { state: 'rest' } } }); assert.equal((await other('GET', '/api/boot')).data.pet.fed, GUEST_FED, 'tạm dừng vẫn thấy vịt'); assert.equal((await other('POST', '/api/pet/feed')).status, 409); await admin('POST', '/api/admin/settings', { shows: { pet: { state: 'run' } } });
+  });
+  await check('quà sinh nhật: đúng tháng, mỗi năm một lần, mức do admin đặt', async () => {
+    const m = +new Date(Date.now() + 7 * 36e5).toISOString().slice(5, 7), birth = (p, month) => p('POST', '/api/birth', { month }), gift = p => p('POST', '/api/birth/gift');
+    assert.equal((await birth(buyer, m)).status, 409, 'chưa bật'); await admin('POST', '/api/admin/settings', { shows: { birth: { state: 'run', value: 40000, min: 200000 } } });
+    assert.equal((await gift(buyer)).status, 409, 'chưa chọn tháng'); assert.equal((await birth(buyer, 13)).status, 400); assert.equal((await birth(buyer, m % 12 + 1)).data.birth.month, m % 12 + 1); assert.equal((await gift(buyer)).status, 409, 'chưa tới tháng');
+    await birth(buyer, m); const all = await Promise.all([1, 2, 3].map(() => gift(buyer))); assert.deepEqual(all.map(r => r.status).sort(), [200, 409, 409]);
+    const w = (await buyer('GET', '/api/boot')).data.wallet, v = w.vouchers.find(v => v.kind === 'gift'); assert.deepEqual([v.value, v.min, w.today, w.run], [40000, 200000, true, 1], 'không làm hỏng chuỗi voucher mỗi ngày');
+    const line = n => [{ id: A.id, color: 4, size: 100, n }]; assert.equal((await other('POST', '/api/orders', order(line(2), 1, { picks: { chuse: v.id } }))).status, 409, 'voucher của người khác');
+    await birth(buyer, 0); assert.equal((await buyer('GET', '/api/boot')).data.birth.month, 0); await birth(buyer, m); assert.equal((await gift(buyer)).status, 409, 'xóa rồi khai lại không được thêm quà');
+    await birth(other, m); const clock = h => fetch(`${BASE}/cdn-cgi/local/scheduled?time=${Date.UTC(2026, 11, 23, h)}`), told = async p => (await p('GET', '/api/news')).data.notices.filter(x => /sinh nhật bé/.test(x.title)).length;
+    await clock(3); assert.equal(await told(other), 0); await clock(2); await clock(2); assert.equal(await told(other), 1, 'báo một lần mỗi năm'); assert.equal(await told(buyer), 0, 'nhận quà rồi thì không báo');
+    await admin('POST', '/api/admin/settings', { shows: { birth: { state: 'hide' } } }); assert.equal((await gift(other)).status, 409); assert.equal((await birth(other, 0)).status, 200, 'đóng rồi vẫn xóa được tháng sinh'); assert.ok((await buyer('GET', '/api/boot')).data.wallet.vouchers.some(x => x.id === v.id), 'quà đã tặng vẫn còn');
+    const s = (await admin('GET', '/api/admin')).data.stats; assert.deepEqual([s.gifts, s.used, s.fedToday], [1, 0, 1]);
+  });
   await check('sửa kho trong lúc có người mua', async () => {
     const n = async () => (await guest('GET', '/api/boot')).data.items.find(i => i.id === A.id).stock, was = await n(); assert.equal(was['4-100'], 5);
     assert.equal((await buyer('POST', '/api/orders', order([{ id: A.id, color: 4, size: 100, n: 1 }], 125000))).status, 200);
@@ -365,7 +402,7 @@ try {
     const flood = await fetch(BASE + '/api/login', { method: 'POST', duplex: 'half', headers: { origin: BASE }, body: new ReadableStream({ start(s) { for (let i = 0; i < 5; i++) s.enqueue(new Uint8Array(50000).fill(32)); s.close(); } }) }); assert.equal(flood.status, 413, 'không khai dung lượng');
 
     const html = '"><script>alert(1)</script>', evil = (await seller('PATCH', '/api/items/' + it.id, {})).data.item; assert.equal((await seller('POST', '/api/items', { ...evil, was: evil.stock, ok: true, note: html })).status, 200);
-    for (const path of ['/sp/' + it.id, '/sp/khongco', '/', '/tai-khoan']) { const r = await guest('GET', path), h = r.headers; assert.equal(r.data.replace(/"[^"]*"/g, '""').match(/<script/g).length, 1, path + ' ' + r.data.match(/.{90}<script>alert.{30}/)?.[0]); assert.match(h.get('content-security-policy') || '', /default-src 'self'.*frame-ancestors 'none'/, path); assert.equal(h.get('x-frame-options'), 'DENY'); assert.ok(h.get('strict-transport-security')); }
+    for (const path of ['/sp/' + it.id, '/sp/khongco', '/', '/tai-khoan']) { const r = await guest('GET', path), h = r.headers; assert.deepEqual([r.data.replace(/"[^"]*"/g, '""').match(/<script/g).length, ...r.data.match(/<script src="[^"]*"|<script type="module" src="[^"]*"/g)], [2, '<script src="/start.js"', '<script type="module" src="/app.js"'], path + ' ' + r.data.match(/.{90}<script>alert.{30}/)?.[0]); assert.match(h.get('content-security-policy') || '', /default-src 'self'.*frame-ancestors 'none'/, path); assert.equal(h.get('x-frame-options'), 'DENY'); assert.ok(h.get('strict-transport-security')); }
 
     wipe(); const guess = await Promise.all(Array.from({ length: 25 }, (_, i) => person()('POST', '/api/login', { phone: '0900000091', password: 'doan-mo-' + i }))); assert.equal(guess.filter(r => r.status === 401).length, 10, 'đoán song song'); assert.equal(guess.filter(r => r.status === 429).length, 15);
     const rows = JSON.parse(run('d1', 'execute', 'DB', '--local', '--json', '--command', "SELECT COUNT(*) AS n FROM attempts WHERE k = 'in:0900000091'"))[0].results[0].n; assert.equal(rows, 10, 'dội liên tục không làm phình bảng'); wipe();

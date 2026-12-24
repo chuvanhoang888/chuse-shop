@@ -14,7 +14,7 @@ export const digits = v => +String(v).replace(/\D/g, '').slice(0, 9);
 export const amount = n => n ? n.toLocaleString('vi-VN') : '';
 export { money };
 
-export const S = { me: null, items: [], shops: {}, settings: { fee: 6, ship: 25000, off: [], lines: [], openShops: false, daily: false }, wallet: null, likes: [], codes: [], hasShop: false, todo: 0, desk: 0 };
+export const S = { me: null, items: [], shops: {}, settings: { fee: 6, ship: 25000, off: [], lines: [], openShops: false, daily: false }, wallet: null, likes: [], codes: [], pet: null, birth: null, hasShop: false, todo: 0, desk: 0 };
 export async function api(method, path, data) {
   let r; try { r = await fetch('/api/' + path, { method, headers: data ? { 'content-type': 'application/json' } : {}, body: data && JSON.stringify(data) }); } catch { throw Object.assign(new Error('Mất mạng rồi. Kiểm tra kết nối rồi thử lại nhé.'), { data: {} }); }
   const d = await r.json().catch(() => ({}));

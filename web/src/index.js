@@ -10,6 +10,7 @@ import { likesOf, setLikes } from './likes.js';
 import { listChats, readChat, sendChat } from './chat.js';
 import { markPaid, unmarkPaid } from './fees.js';
 import { tryPush, addPush, dropPush, news, pushKey, readNews } from './notify.js';
+import { feed, joinPet, keepOf, saveBirth, savePet, takeGift, tellBirths } from './keep.js';
 import { sweep } from './sweep.js';
 import { fullPromos, money, priceOf } from '../public/price.js';
 import { isCut, isLocal, photoFor } from '../public/rules.js';
@@ -21,7 +22,7 @@ async function boot(env, me) {
   if (own) todo = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM items WHERE shop_id = ?1 AND status = 'back') + (SELECT COUNT(*) FROM orders WHERE shop_id = ?1 AND (state = 'new' OR (state = 'packing' AND ask = 'ask'))) + (SELECT COUNT(*) FROM returns WHERE shop_id = ?1 AND state IN ('ask', 'agreed')) AS n").bind(own.id).first()).n + (own.state === 'back');
   if (me?.role === 'admin') desk = (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM items WHERE status = 'wait') + (SELECT COUNT(DISTINCT r.item_id) FROM reports r JOIN items i ON i.id = r.item_id WHERE r.open = 1 AND i.status = 'live') + (SELECT COUNT(*) FROM returns WHERE state = 'chuse' OR (shop_id = 'chuse' AND state IN ('ask', 'agreed'))) + (SELECT COUNT(*) FROM shops WHERE state = 'wait') + (SELECT COUNT(*) FROM orders WHERE shop_id = 'chuse' AND (state = 'new' OR (state = 'packing' AND ask = 'ask'))) AS n").first()).n;
   delete conf.bank;
-  return json({ settings: conf, me, items: items.map(({ reason, status, checked, ...i }) => ({ ...i, ...score[i.id] })), shops: shops.results.map(s => { const u = unpackShop(s); return publicShop({ ...u, promos: fullPromos(u.promos) }); }), hasShop: !!own, todo, desk, wallet: me ? await wallet(env, me) : null, likes: me ? await likesOf(env, me) : [], codes: await openCodes(env, me) });
+  return json({ settings: conf, me, items: items.map(({ reason, status, checked, ...i }) => ({ ...i, ...score[i.id] })), shops: shops.results.map(s => { const u = unpackShop(s); return publicShop({ ...u, promos: fullPromos(u.promos) }); }), hasShop: !!own, todo, desk, wallet: me ? await wallet(env, me) : null, likes: me ? await likesOf(env, me) : [], codes: await openCodes(env, me), ...await keepOf(env, me, conf) });
 }
 
 async function api(request, env, url) {
@@ -50,6 +51,11 @@ async function api(request, env, url) {
   switch (at) {
     case 'POST password': return changePassword(request, env, me);
     case 'POST voucher': return claim(env, me);
+    case 'POST pet': return savePet(request, env, me);
+    case 'POST pet/feed': return feed(env, me);
+    case 'POST pet/join': return joinPet(request, env, me);
+    case 'POST birth': return saveBirth(request, env, me);
+    case 'POST birth/gift': return takeGift(env, me);
     case 'POST likes': return setLikes(request, env, me);
     case 'GET bought': return bought(env, me);
     case 'POST media': return uploadFor(request, env, me, url.searchParams.get('kind'));
@@ -118,7 +124,7 @@ async function sitemap(env, url) {
 }
 
 export default {
-  async scheduled(event, env) { await tidy(env, event.scheduledTime); if (new Date(event.scheduledTime).getUTCHours() === 19) await sweep(env); }, // 2 in the morning in Viet Nam
+  async scheduled(event, env) { const hour = new Date(event.scheduledTime).getUTCHours(); await tidy(env, event.scheduledTime); if (hour === 2) await tellBirths(env); if (hour === 19) await sweep(env); }, // 9 and 2 in the morning in Viet Nam
   async fetch(request, bindings, ctx) {
     const url = new URL(request.url), env = { ...bindings, site: url.protocol === 'https:' ? url.origin : '', later: p => ctx.waitUntil(p) };
     // Passwords and addresses must not travel unencrypted. Local runs have no certificate.

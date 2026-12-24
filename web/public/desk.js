@@ -5,11 +5,12 @@ import { risks } from './risk.js';
 import { B, benchPages, failed, loadBench, loading, tabs } from './sell.js';
 import { fillPush, pushBox } from './talk.js';
 import { THEMES, feastOf, vnToday } from './calendar.js';
+import { giftOf, showsHtml, startNow } from './deskshow.js';
 import { themeArt } from './feast.js';
 import { worlds } from './worlds.js';
 import { deskFees, deskReturns } from './after.js';
 
-const TABS = [['/hang', 'Hàng của Chuse'], ['/don', 'Đơn của Chuse'], ['/tin-nhan', 'Tin nhắn'], ['/tra-hang', 'Trả hàng'], ['/danh-gia', 'Đánh giá'], ['/doanh-thu', 'Doanh thu'], ['/khuyen-mai', 'Khuyến mãi'], ['/giao-hang', 'Giao hàng'], ['', 'Kiểm tra hàng'], ['/shop', 'Shop'], ['/thu-phi', 'Thu phí shop'], ['/giao-dien', 'Giao diện'], ['/cai-dat', 'Cài đặt']];
+const TABS = [['/hang', 'Hàng của Chuse'], ['/don', 'Đơn của Chuse'], ['/tin-nhan', 'Tin nhắn'], ['/tra-hang', 'Trả hàng'], ['/danh-gia', 'Đánh giá'], ['/doanh-thu', 'Doanh thu'], ['/khuyen-mai', 'Khuyến mãi'], ['/giao-hang', 'Giao hàng'], ['', 'Kiểm tra hàng'], ['/shop', 'Shop'], ['/thu-phi', 'Thu phí shop'], ['/chuong-trinh', 'Chương trình'], ['/giao-dien', 'Giao diện'], ['/cai-dat', 'Cài đặt']];
 // While Chuse sells alone, the pages about other shops stay out of the menu and the desk opens on Chuse's own goods.
 const OTHERS = ['', '/shop', '/thu-phi'], alone = () => !S.settings.openShops && !A.shops.length;
 let A = { items: [], shops: [], settings: {} }, count = {}, only = 'todo', ask = null, tint = 0;
@@ -23,7 +24,7 @@ export async function deskPage(sub) {
   if (!sub && alone()) return nav.go('/quan-tri/hang', true);
   count = { '': A.items.filter(need).length, '/shop': A.shops.filter(s => s.state === 'wait').length, '/tra-hang': A.returns.length, '/thu-phi': A.fees.filter(f => !f.open && f.fee > f.paid).length };
   count['/don'] = Math.max(0, S.desk - count[''] - count['/shop'] - count['/tra-hang']);
-  (bench || { '/shop': shopsPage, '/thu-phi': () => shell('/thu-phi', deskFees(A.fees, A.shops)), '/tra-hang': () => shell('/tra-hang', deskReturns(A.returns)), '/giao-dien': themePage, '/cai-dat': settingsPage }[sub] || queuePage)();
+  (bench || { '/shop': shopsPage, '/thu-phi': () => shell('/thu-phi', deskFees(A.fees, A.shops)), '/tra-hang': () => shell('/tra-hang', deskReturns(A.returns)), '/giao-dien': themePage, '/chuong-trinh': showsPage, '/cai-dat': settingsPage }[sub] || queuePage)();
 }
 const REASONS = { item: ['Ảnh mờ hoặc không phải ảnh thật', 'Có số điện thoại hoặc link ngoài', 'Hình nhân vật chưa có bản quyền', 'Giá không hợp lý'], shop: ['Ảnh giấy tờ mờ, chụp lại nhé', 'Tên trên giấy tờ không khớp', 'Thiếu mặt sau căn cước'] };
 const askHtml = (kind, id, verb) => `<form id="askForm" data-kind="${kind}" data-id="${id}"><label for="why">Lý do, shop sẽ thấy</label><div class="chips">${REASONS[kind].map(r => `<button type="button" data-act="reason" data-v="${r}">${r}</button>`).join('')}</div><textarea id="why" rows="2" maxlength="200"></textarea><p class="err" id="e-why"></p><div class="doing"><button class="sure">${verb}</button><button type="button" data-act="ask">Thôi</button></div></form>`;
@@ -66,10 +67,14 @@ function themePage() {
   shell('/giao-dien', `<section class="band looks"><h2>Giao diện cửa hàng</h2><p>${on === 'auto' ? `Đang tự động: web đổi theo ngày, hôm nay là <b>${THEMES[now]}</b>.` : `Đang giữ <b>${THEMES[on]}</b> cho tới khi bạn đổi. Muốn web tự đổi theo ngày thì chọn “Tự động”.`}</p>
     <ul>${Object.keys(THEMES).map(k => `<li class="${k === on ? 'on' : ''}"><div class="lookArt on-${k === 'auto' ? now : k}">${themeArt(k)}</div><h3>${THEMES[k]}</h3><p>${k === 'auto' ? 'Tự đổi theo dịp lễ trong năm' : WHEN[k]}</p><div class="doing">${k === on ? '<span class="state live">Đang dùng</span>' : `<button class="btn" data-act="theme" data-v="${k}">Dùng</button>`}<a class="pill" href="/?giaodien=${k}" target="_blank" rel="noopener">Xem thử</a></div></li>`).join('')}</ul></section>`);
 }
+const showsPage = () => shell('/chuong-trinh', showsHtml(A.stats));
+const setShow = shows => put({ shows });
+Object.assign(acts, { showSet: b => busy(b, async () => { await setShow(startNow(b.dataset.id, b.dataset.v)); $(`[data-act=showSet][data-id=${b.dataset.id}]`)?.focus({ preventScroll: true }); }), dailySet: b => busy(b, () => put({ daily: !!b.dataset.v })) });
+forms.giftForm = (f, b) => { const g = giftOf(); if (g) return busy(b, () => setShow({ birth: g })); };
 acts.theme = b => busy(b, () => put({ theme: b.dataset.v }));
 
 /* ---------- Settings ---------- */
-const put = async v => { S.settings = A.settings = (await api('POST', 'admin/settings', v)).settings; nav.menu(); const y = scrollY; (location.pathname.endsWith('/giao-dien') ? themePage : settingsPage)(); scrollTo(0, y); say('Đã lưu'); };
+const put = async v => { S.settings = A.settings = (await api('POST', 'admin/settings', v)).settings; nav.menu(); const y = scrollY; ({ 'giao-dien': themePage, 'chuong-trinh': showsPage }[location.pathname.split('/')[2]] || settingsPage)(); scrollTo(0, y); say('Đã lưu'); };
 const flip = (k, on, t, s) => `<li><label class="switch"><input type="checkbox" role="switch" data-set="${k}" ${on ? 'checked' : ''}><i></i><span><b>${t}</b>${s}</span></label></li>`;
 function settingsPage() {
   const c = S.settings, tints = [2, 4, 5, 6, 7, 1];
@@ -88,3 +93,4 @@ inputs.push(e => {
   if (x.set) flick({ [x.set]: t.checked });
   if (x.line) flick({ off: t.checked ? S.settings.off.filter(i => i !== x.line) : [...S.settings.off, x.line] });
 });
+main.addEventListener('change', e => { const t = e.target, { show, day } = t.dataset; if (show && t.validity.valid) setShow({ [show]: { [day]: t.value } }).catch(err => { say(err.message); showsPage(); }); });

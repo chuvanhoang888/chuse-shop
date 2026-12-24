@@ -1,6 +1,6 @@
 // The buyer's own place: orders and where they are, saved products, vouchers, sign-in.
 import { S, $, acts, api, busy, byId, esc, field, flag, forms, load, main, money, nav, phoneOk, refresh, save, say, dayText } from './core.js';
-import { DAILY_MIN, dayKey, promoOn } from './price.js';
+import { dayKey, promoOn } from './price.js';
 import { duck } from './art.js';
 import { buyerCard, STATE, track } from './cart.js';
 import { dateLine, toRate } from './after.js';
@@ -9,6 +9,8 @@ import { tabs } from './sell.js';
 import { check, pushOff } from './talk.js';
 import { addCode, codeBox, codesFor } from './vouchers.js';
 import { joinLikes, likedIds } from './likes.js';
+import { joinPet } from './pet.js';
+import { birthCard, forget } from './keep.js';
 
 const TABS = [['', 'Tổng quan'], ['/don', 'Đơn hàng'], ['/yeu-thich', 'Yêu thích'], ['/voucher', 'Voucher']];
 const svg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -69,7 +71,7 @@ function voucherPage() {
   const shops = Object.values(S.shops).flatMap(s => [...codesFor(s.id).map(c => ticket('Giảm ' + money(c.value), `Mã ${c.code}, đơn từ ${money(c.min)} hàng của ${esc(s.name)}`, c.till === dayKey() ? 'Hết hạn hôm nay' : `Dùng đến hết ${dayText(c.till)}`, '/shop/' + s.id, 'Dùng ngay')), ...['voucher', 'ship'].filter(k => promoOn(s.promos, k)).map(k => ticket(promoSay[k](s.promos[k]), `Hàng của ${esc(s.name)}`, 'Tự trừ khi đơn đủ mức', '/shop/' + s.id, 'Xem hàng'))]);
   frame('/voucher', `<section class="band"><h2 class="h1">Voucher</h2><p>Giỏ hàng tự chọn voucher lợi nhất. Muốn đổi thì bấm vào dòng voucher khi đặt hàng.</p>${codeBox('saveCodeForm')}
       ${unclaimed() ? `<div class="payBox"><b>Voucher hôm nay chưa nhận</b><p>${S.me ? 'Ghé mỗi ngày, voucher lớn dần.' : 'Đăng nhập để nhận và giữ voucher.'}</p><a class="pill dark" href="/sale">Nhận voucher</a></div>` : ''}
-      <h3 class="part">Của tui</h3><ul class="tickets">${vouchers().map(v => ticket('Giảm ' + money(v.value), `Đơn từ ${money(DAILY_MIN)} hàng của Chuse`, v.till === dayKey() ? 'Hết hạn hôm nay' : `Dùng đến hết ${dayText(v.till)}`, '/shop/chuse', 'Dùng ngay')).join('') || '<li class="hint">Chưa có voucher nào.</li>'}</ul>
+      ${birthCard(true)}<h3 class="part">Của tui</h3><ul class="tickets">${vouchers().map(v => ticket('Giảm ' + money(v.value), `${v.kind === 'gift' ? 'Quà sinh nhật bé, đơn' : 'Đơn'} từ ${money(v.min)} hàng của Chuse`, v.till === dayKey() ? 'Hết hạn hôm nay' : `Dùng đến hết ${dayText(v.till)}`, '/shop/chuse', 'Dùng ngay')).join('') || '<li class="hint">Chưa có voucher nào.</li>'}</ul>
       ${shops.length ? `<h3 class="part">Ưu đãi của shop</h3><ul class="tickets">${shops.join('')}</ul>` : ''}</section>`);
 }
 
@@ -85,9 +87,9 @@ function authHtml() {
       <button class="btn">${mode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</button><button type="button" class="plainBtn" data-act="authMode">${mode === 'login' ? 'Chưa có tài khoản? Tạo mới' : 'Đã có tài khoản? Đăng nhập'}</button>${mode === 'login' ? `<small>Quên mật khẩu thì gọi Chuse${S.settings.phone ? ` số ${esc(S.settings.phone)}` : ''} để đặt lại.</small>` : ''}</form>`;
 }
 acts.authMode = () => { mode = mode === 'login' ? 'register' : 'login'; nav.draw(); $('.authBox input').focus(); };
-async function entered(r) { S.me = r.me; await refresh(); await joinLikes(); check(); const to = ve(); nav.go(to?.startsWith('/') && !to.startsWith('//') ? to : '/tai-khoan'); say(`Chào ${r.me.name}`); }
+async function entered(r) { S.me = r.me; await refresh(); await joinLikes(); await joinPet(); check(); const to = ve(); nav.go(to?.startsWith('/') && !to.startsWith('//') ? to : '/tai-khoan'); say(`Chào ${r.me.name}`); }
 forms.loginForm = (f, b) => { const v = Object.fromEntries(new FormData(f)); if (!flag({ phone: !phoneOk(v.phone) && 'Số điện thoại gồm 10 số, bắt đầu bằng 0.', password: !v.password && 'Nhập mật khẩu.' })) return busy(b, async () => entered(await api('POST', 'login', v))); };
 forms.registerForm = (f, b) => { const v = Object.fromEntries(new FormData(f)); if (!flag({ name: v.name.trim().length < 2 && 'Nhập tên của bạn.', phone: !phoneOk(v.phone) && 'Số điện thoại gồm 10 số, bắt đầu bằng 0.', password: v.password.length < 8 && 'Mật khẩu cần ít nhất 8 ký tự.' })) return busy(b, async () => entered(await api('POST', 'register', v))); };
 forms.passForm = (f, b) => { const v = Object.fromEntries(new FormData(f)); if (!flag({ password: !v.password && 'Nhập mật khẩu đang dùng.', next: v.next.length < 8 && 'Mật khẩu cần ít nhất 8 ký tự.' })) return busy(b, async () => { await api('POST', 'password', v); nav.draw(); say('Đã đổi mật khẩu. Máy khác phải đăng nhập lại'); }); };
 // The next person on this device must not see this account's orders or address.
-acts.logout = b => busy(b, async () => { const own = new Set((await api('GET', 'bought').catch(() => ({ orders: [] }))).orders.map(o => o.grp)); await pushOff(); await api('POST', 'logout'); save('orders', load('orders', []).filter(g => !own.has(g))); save('to', {}); await refresh(); check(); nav.go('/tai-khoan'); });
+acts.logout = b => busy(b, async () => { const own = new Set((await api('GET', 'bought').catch(() => ({ orders: [] }))).orders.map(o => o.grp)); await pushOff(); await api('POST', 'logout'); save('orders', load('orders', []).filter(g => !own.has(g))); save('to', {}); forget(); await refresh(); check(); nav.go('/tai-khoan'); });

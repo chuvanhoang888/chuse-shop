@@ -1,7 +1,7 @@
 // The top of the home page: big banners that slide, two small ones beside them, and the row of new clothes.
 import { $, S, acts, calm, media, off, pic } from './core.js';
 import { basket, duck } from './art.js';
-import { feastSlides, garland, giftArt, pocketArt, wall } from './feast.js';
+import { feastSlides, garland, pocketArt, thumbArt, wall } from './feast.js';
 import { slider, watchSlides } from './slide.js';
 
 const banner = (k, h, p, button, art, tag = 'h2') => `<div class="slide ${k}"><div class="slideText"><${tag}>${h}</${tag}><p>${p}</p>${button}</div><div class="slideArt">${art}</div></div>`;
@@ -18,7 +18,7 @@ export function banners(f, vids, sale) {
 export function newIn(f, card) {
   const list = S.items.slice(0, 10); if (list.length < 3) return '';
   const poster = `<div class="candy"><button class="poster" data-act="toShelf"><b>Đồ mới<br>cho bé</b>${f ? f.show : `<div class="show">${duck('')}${basket}</div>`}<span class="pill">Xem tất cả</span></button></div>`;
-  return `<section class="newIn wall ${wall()}">${f ? f.lights : ''}<div class="wallHead"><h2>Đồ mới về</h2><button class="pill" data-act="toShelf">Xem thêm</button></div>${slider([poster, ...list.map(i => `<div class="candy">${garland()}${card(i)}</div>`)], { name: 'Đồ mới về', thumb: giftArt })}</section>`;
+  return `<section class="newIn wall ${wall()}">${f ? f.lights : ''}<div class="wallHead"><h2>Đồ mới về</h2><button class="pill" data-act="toShelf">Xem thêm</button></div>${slider([poster, ...list.map(i => `<div class="candy">${garland()}${card(i)}</div>`)], { name: 'Đồ mới về', thumb: thumbArt() })}</section>`;
 }
 const down = el => el?.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
 Object.assign(acts, {
