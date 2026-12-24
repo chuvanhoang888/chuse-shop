@@ -102,8 +102,8 @@ const away = n => n > 0 ? `còn ${n} ngày` : n ? 'đang diễn ra' : 'hôm nay'
 // This feast first, then the next one, then Tết.
 export function feastSlides() {
   const t = today(), f = feastNow(), rest = ahead(t).filter(x => x.k !== f?.k), next = [...new Set([rest[0], rest.find(x => x.k === 'tet')])].filter(Boolean), name = k => CARD[k][0].replace(/^Đêm /, '');
-  const own = f && { k: f.k, ...words(f, t), v: CARD[f.k] ? f.k : 'tet', art: view(SHOW[f.k](f)) };
-  return [...(own ? [{ ...own, go: 'Xem đồ ' + name(own.v) }] : []), ...next.map(x => ({ k: x.k, v: x.k, h: CARD[x.k][0], p: `${dayText(x.day)}, ${away(daysTo(t, x.day))}. ${CARD[x.k][1]}`, go: 'Xem đồ ' + name(x.k), art: view(SHOW[x.k](x)) }))];
+  const own = f && { k: f.k, ...words(f, t), v: CARD[f.k] ? f.k : 'tet' };
+  return [...(own ? [{ ...own, go: 'Xem đồ ' + name(own.v) }] : []), ...next.map(x => ({ k: x.k, v: x.k, h: CARD[x.k][0], p: `${dayText(x.day)}, ${away(daysTo(t, x.day))}. ${CARD[x.k][1]}`, go: 'Xem đồ ' + name(x.k) }))];
 }
 let open = '', draw, tall;
 const goods = k => { const [, , words, colors] = CARD[k], s = Object.keys(SIZE_INFO).map(Number).find(z => tall() <= SIZE_INFO[z][1]) || 130, score = i => (words.test(plain(`${i.name} ${i.cat} ${i.note}`)) ? 2 : 0) + (i.colors.some(c => colors.includes(c)) ? 2 : 0) + (hasSize(i, s) ? 1 : 0); return S.items.map(i => [score(i), i]).filter(([n]) => n > 1).sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]); };

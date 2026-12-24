@@ -95,6 +95,7 @@ Nằm trong `web/public/play.js`, hình vẽ bằng SVG của Chuse, không dùn
 ## Trang chủ và bộ lọc
 
 - Slider đầu trang và hàng "Đồ mới về" nằm ở `public/banner.js`, dùng chung bộ trượt `public/slide.js`. Nội dung slider theo mùa lấy từ `public/feast.js`.
+- Tranh của slider nằm trong `web/public/banner`, mỗi cảnh hai tấm: `-wide` cho máy tính, `-tall` cho điện thoại. Vẽ bằng `web/tools/banners`: chạy `node tools/banners/serve.mjs` trong `web/`, mở http://127.0.0.1:8797, gõ `await draw('noel', 'wide', 64)` trong console. Đồ vật trong cảnh sửa ở `scenes.js`. Chữ không nằm trong tranh, nên đổi chữ hay ngày không cần vẽ lại.
 - Màu và khung của từng mùa là các lớp `.w-noel`, `.w-moi`, `.w-tao`, `.w-tatnien`, `.w-tet` trong `style.css`; nền len ở `knit.svg`.
 - Hoa văn tường, khung thẻ và dải phong cảnh dưới slider của từng mùa nằm trong `web/public/scene` (`wall-*`, `frame-*`, `floor-*`), sinh ra bằng `node tools/scenery.mjs` chạy trong `web/`. Đừng sửa tay file svg. Vật treo trên khung là `TOP` và cục kéo của hàng trượt là `THUMB` trong `public/feast.js`.
 - Các trang khác của khách (sale, trang món, shop, tài khoản, đặt hàng, tin nhắn, chính sách) mặc theo mùa qua `dressPage` trong `public/feast.js`. Trang bán hàng, quản trị và nail không đổi.
