@@ -9,8 +9,13 @@ import { deskPage } from './desk.js';
 import { chatPage, check, newsPage } from './talk.js';
 import { policyPage } from './policy.js';
 import { worlds } from './worlds.js';
+import { isLocal } from './rules.js';
 import './look.js';
+import { dressPage } from './feast.js';
+import './pull.js';
 import { DRAWN, drawn, duck, handSvg } from './art.js';
+
+if (location.protocol === 'http:' && !isLocal(location.hostname)) location.replace('https:' + location.href.slice(5));
 
 const lost = () => { main.innerHTML = `<section class="band lost">${duck('seek')}<h1>Không tìm thấy trang này</h1><p>Món đồ có thể đã ngừng bán.</p><a class="pill dark" href="/">Xem đồ cho bé</a></section>`; };
 function match(path) { // [kind, page, world]
@@ -35,7 +40,7 @@ function render(keepPlace) {
   const [k, page, world = 'kids', i] = match(location.pathname), known = worlds().some(w => w.id === world); kind = k; item = i || null;
   document.body.dataset.world = world === 'nail' ? 'nail' : 'kids'; document.body.dataset.page = k === 'admin' ? 'admin' : k === 'detail' ? 'detail' : 'list'; document.body.classList.remove('tinting'); document.body.style.removeProperty('--ground');
   menu(known ? world : 'kids'); badges(); bobs = [];
-  const done = page();
+  const done = page(); dressPage(kind);
   document.title = (i ? i.name + ' · ' : { sale: 'Săn sale · ', order: 'Đặt hàng · ', me: 'Tài khoản · ', sell: 'Bán hàng · ', news: 'Thông báo · ', chat: 'Tin nhắn · ', policy: 'Chính sách · ', admin: 'Quản trị · ' }[k] || '') + 'Chuse Shop';
   $$('.top a,.dock a').forEach(a => { const h = a.getAttribute('href'); if (!a.closest('.worlds')) (h === '/' ? k === 'home' : location.pathname.startsWith(h)) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   sway();

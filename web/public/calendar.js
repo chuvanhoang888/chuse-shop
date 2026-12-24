@@ -12,6 +12,13 @@ function all(today) {
   for (const [tet, tao, name] of TET) list.push({ k: 'sam', from: `${tet.slice(0, 4)}-01-03`, day: tet, to: plus(tao, -4), name }, { k: 'tao', from: plus(tao, -3), day: tao, to: tao, name }, { k: 'tatnien', from: plus(tao, 1), day: plus(tet, -1), to: plus(tet, -1), name }, { k: 'tet', from: tet, day: tet, to: plus(tet, 6), name });
   return list.filter(f => f.to >= today && f.from <= f.to).sort((a, b) => a.from < b.from ? -1 : 1);
 }
+// What the admin may pick. auto follows the calendar, plain is an ordinary day, the rest stay on until the admin changes them.
+export const THEMES = { auto: 'Tự động', plain: 'Ngày thường', noel: 'Giáng sinh', moi: 'Năm mới', sam: 'Sắm Tết', tao: 'Ông Táo', tatnien: 'Tất niên', tet: 'Tết' };
+// The feast whose look the shop wears. Picked out of season it is the coming one, marked early, so the page never claims that today is the day.
+export function lookOf(today, theme = 'auto') {
+  const now = feastOf(today); if (theme === 'auto' || !Object.hasOwn(THEMES, theme)) return now; if (theme === 'plain') return null;
+  return now?.k === theme ? now : { ...all(today).find(f => f.k === theme), k: theme, early: true };
+}
 export const feastOf = today => all(today).find(f => f.from <= today) || null;
 // The days worth a card. Shopping for Tết is a stretch of time, not a day, so it has none.
 export const ahead = (today, within = 60) => all(today).filter(f => f.k !== 'sam' && daysTo(today, f.day) <= within);

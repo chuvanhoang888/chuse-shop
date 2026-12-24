@@ -3,10 +3,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { photoFor } from '../public/rules.js';
+import { isLocal, photoFor } from '../public/rules.js';
 import { plainCut } from '../public/cutout.js';
 import { find, readQuery } from '../public/find.js';
-import { ahead, feastOf, plus, tetIn, vnToday } from '../public/calendar.js';
+import { THEMES, ahead, feastOf, lookOf, plus, tetIn, vnToday } from '../public/calendar.js';
 
 const DIR = '.wrangler/test', PORT = 8799, BASE = `http://localhost:${PORT}`, W = 'node_modules/wrangler/bin/wrangler.js';
 rmSync(DIR, { recursive: true, force: true });
@@ -83,6 +83,10 @@ try {
   await check('trang chủ đổi theo dịp lễ', async () => {
     for (const [d, k] of [['2026-11-30', undefined], ['2026-12-24', 'noel'], ['2026-12-25', 'noel'], ['2026-12-26', 'moi'], ['2027-01-02', 'moi'], ['2027-01-03', 'sam'], ['2027-01-26', 'sam'], ['2027-01-27', 'tao'], ['2027-01-30', 'tao'], ['2027-01-31', 'tatnien'], ['2027-02-05', 'tatnien'], ['2027-02-06', 'tet'], ['2027-02-12', 'tet'], ['2027-02-13', undefined], ['2027-08-01', undefined], ['2028-01-19', 'tao'], ['2028-01-26', 'tet'], ['2031-01-20', undefined]]) assert.equal(feastOf(d)?.k, k, d);
     assert.deepEqual(ahead('2026-12-24').map(f => f.k + ' ' + f.day), ['noel 2026-12-24', 'moi 2027-01-01', 'tao 2027-01-30', 'tatnien 2027-02-05', 'tet 2027-02-06']); assert.deepEqual(ahead('2027-06-01'), []);
+    assert.equal(lookOf('2026-12-24').early, undefined); assert.equal(lookOf('2026-12-24', 'noel').early, undefined); assert.equal(lookOf('2026-12-24', 'plain'), null);
+    const soon = lookOf('2026-12-24', 'tet'); assert.deepEqual([soon.k, soon.day, soon.early], ['tet', '2027-02-06', true], 'chọn Tết sớm thì vẫn biết chưa tới Tết'); assert.equal(lookOf('2027-08-01', 'noel').day, '2027-12-24'); assert.equal(lookOf('2031-01-20', 'tet').k, 'tet'); assert.equal(lookOf('2026-12-24', 'constructor').k, 'noel');
+    for (const theme of Object.keys(THEMES)) { assert.equal((await admin('POST', '/api/admin/settings', { theme })).status, 200); assert.equal((await guest('GET', '/api/boot')).data.settings.theme, theme); }
+    for (const theme of ['la', 'constructor', '', 5, ['tet'], null]) assert.equal((await admin('POST', '/api/admin/settings', { theme })).status, 400); assert.equal((await seller('POST', '/api/admin/settings', { theme: 'tet' })).status, 403); await admin('POST', '/api/admin/settings', { theme: 'auto' });
     assert.equal(tetIn('2027-01-30').days, 7); assert.equal(plus('2026-12-31', 1), '2027-01-01'); assert.equal(vnToday(Date.parse('2026-12-24T18:00:00Z')), '2026-12-25');
     const lunar = new Intl.DateTimeFormat('en-u-ca-chinese', { month: 'numeric', day: 'numeric', timeZone: 'UTC' }); /* 2027-02-06 is left out: that new moon falls minutes before midnight in China and this calendar puts it a day late */ for (const [d, want] of [['2027-01-30', '12/23'], ['2028-01-26', '1/1'], ['2028-01-19', '12/23']]) assert.equal(lunar.format(new Date(d + 'T12:00:00Z')).replace(/\/\d{4}$/, ''), want, d);
   });
@@ -338,6 +342,7 @@ try {
     assert.deepEqual((await buyer('POST', '/api/likes', { ids: [ids[0]], on: false })).data.likes, [ids[1]]); assert.deepEqual((await seller('GET', '/api/boot')).data.likes, []); assert.deepEqual((await guest('GET', '/api/boot')).data.likes, []);
   });
   await check('chống tấn công', async () => {
+    for (const h of ['localhost', '127.0.0.1', '[::1]']) assert.equal(isLocal(h), true); for (const h of ['chuse.vn', '1a.example.com', 'localhost.example.com']) assert.equal(isLocal(h), false);
     const wipe = () => run('d1', 'execute', 'DB', '--local', '--command', 'DELETE FROM attempts'); wipe();
     const { ip, text } = await import('../src/lib.js'), { logout } = await import('../src/auth.js'), { risks } = await import('../public/risk.js'), from = a => ip({ headers: new Headers({ 'cf-connecting-ip': a }) });
     assert.equal(from('2001:db8:1:2:aaaa::1'), from('2001:0db8:1:2:bbbb:cccc:0:9')); assert.notEqual(from('2001:db8:1:2::1'), from('2001:db8:1:3::1')); assert.equal(from('2001:db8::1'), '2001:db8:0:0::/64'); assert.equal(from('1.2.3.4'), '1.2.3.4');

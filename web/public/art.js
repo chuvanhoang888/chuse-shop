@@ -7,20 +7,10 @@ const SIZES = {
   110: [105, 114, '4–5 tuổi', '16–19 kg'], 120: [115, 124, '6–7 tuổi', '19–23 kg'], 130: [125, 134, '8–9 tuổi', '23–28 kg']
 };
 
-/* The Chuse duck: our own character, for the kids' world only. The clothespin on its head comes from the washing line. */
-const duck = pose => `<svg class="duck ${pose}" viewBox="0 0 200 210" aria-hidden="true">
-  <path d="M80 184v18h18M112 184v18h18" fill="none" stroke="#f07f1a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M20 116C8 98 16 88 28 98C42 110 56 106 72 100C104 88 152 100 153 140C154 176 122 192 92 192C52 192 30 158 20 116Z" fill="#ffce3a"/>
-  <path d="M38 160C52 184 72 192 92 192C122 192 154 176 153 138C142 164 118 174 92 174C70 174 50 170 38 160Z" fill="#f2b32a"/>
-  <g class="wing"><path d="M56 124C72 108 108 112 113 132C112 156 78 166 62 150C52 142 50 132 56 124Z" fill="#eea51f"/><path d="M68 140q12 10 28 4" fill="none" stroke="#ffce3a" stroke-width="4" stroke-linecap="round"/></g>
-  <g class="head">
-    <g transform="rotate(-20 106 24)"><rect x="96" y="-2" width="10" height="38" rx="3" fill="#e3ab63"/><rect x="108" y="-2" width="10" height="38" rx="3" fill="#c98b3f"/><path d="M95 16h24" stroke="#7d86a8" stroke-width="5" stroke-linecap="round"/></g>
-    <circle cx="120" cy="64" r="42" fill="#ffce3a"/><circle cx="106" cy="80" r="8" fill="#ff9f6b" opacity=".75"/>
-    <g class="eyes"><ellipse cx="122" cy="56" rx="6" ry="8" fill="#17224d"/><ellipse cx="148" cy="56" rx="5" ry="7.500" fill="#17224d"/><circle cx="124" cy="53" r="2.200" fill="#fff"/><circle cx="150" cy="53" r="2" fill="#fff"/></g>
-    <path class="jaw" d="M136 76Q156 86 168 79Q160 95 138 88Z" fill="#d9661a"/><path d="M132 68Q160 56 184 72Q162 84 134 80Q128 74 132 68Z" fill="#f07f1a"/>
-  </g>
-  <path d="M82 98Q118 122 155 98L156 112Q118 138 81 113Z" fill="#d9301a"/><path d="M92 114l-8 28 18-4 4-18z" fill="#b5240f"/><g fill="#fff"><circle cx="100" cy="116" r="3"/><circle cx="118" cy="121" r="3"/><circle cx="136" cy="116" r="3"/></g>
-</svg>`;
+/* The Chuse duck: our own character, for the kids' world only. Drawn in 3D by tools/duck3d.mjs into /duck. The clothespin on its head comes from the washing line.
+   look: plain, noel, moi or tet. The lid is the same face with its eyes shut; CSS shows it for a blink, and all the time when the duck is happy. */
+const duckIn = look => `<g class="bob"><image href="/duck/${look}.webp" x="15" y="-15.700" width="178" height="226"/><image class="lid" href="/duck/${look}-lid.webp" x="107.800" y="50.400" width="59.800" height="35.600"/></g>`;
+const duck = (pose = '', look = 'plain') => `<svg class="duck ${pose}" viewBox="0 0 200 210" aria-hidden="true">${duckIn(look)}</svg>`;
 const basket = `<svg class="basket" viewBox="0 0 100 74" aria-hidden="true"><path d="M4 8h92l-10 58q-1 6-7 6H21q-6 0-7-6z" fill="#2f6fe4"/><path d="M0 4h100v14H0z" fill="#1f53b5"/><path d="M28 30v30M50 30v30M72 30v30" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>`;
 
 let uid = 0;
@@ -144,4 +134,4 @@ const handSvg = () => {
 // name, lacquer, page ground
 const POLISH = [['Đỏ rượu', '#a3123a', '#2c0812'], ['Hồng sen', '#d01e62', '#430a25'], ['San hô', '#ee5f45', '#47140f'], ['Sữa dâu', '#eeb0b8', '#4c2530'], ['Tím khoai', '#7647b4', '#221338']];
 
-export { PALETTE, SIZES as SIZE_INFO, duck, basket, DRAWN, drawn, bottleSvg, handSvg, POLISH };
+export { PALETTE, SIZES as SIZE_INFO, duck, duckIn, basket, DRAWN, drawn, bottleSvg, handSvg, POLISH };

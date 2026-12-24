@@ -2,6 +2,7 @@
 import { S, $, $$, acts, calm, esc, load, save, say } from './core.js';
 import { PALETTE, SIZE_INFO, drawn, duck } from './art.js';
 import { TYPES } from './price.js';
+import { garland, wall } from './feast.js';
 import { RETURN } from './rules.js';
 import { growKey, kidNow } from './kids.js';
 
@@ -40,11 +41,11 @@ const SCENES = {
   tet: scene('#ffe3b0', `<path d="M0 240H400V300H0Z" fill="#d9301a"/><path d="M30 246C44 180 20 130 60 40M44 150C74 130 88 100 118 84M36 190C10 170 4 140 0 120" fill="none" stroke="#7a4a2a" stroke-width="10" stroke-linecap="round"/>${[[60, 40], [118, 84], [84, 112], [40, 96], [8, 130], [46, 160], [100, 60], [26, 60], [74, 70]].map(([x, y], n) => `<g transform="translate(${x} ${y}) rotate(${n * 25})">${Array.from({ length: 5 }, (_, i) => `<ellipse cy="-11" rx="8" ry="11" fill="#ffc21a" transform="rotate(${i * 72})"/>`).join('')}<circle r="5" fill="#d9661a"/></g>`).join('')}${[[320, 74], [366, 120]].map(([x, y]) => `<path d="M${x} 0V${y - 26}M${x} ${y + 24}v22" stroke="#b5240f" stroke-width="4"/><ellipse cx="${x}" cy="${y}" rx="28" ry="25" fill="#d9301a"/><path d="M${x - 13} ${y - 29}h26v7h-26zM${x - 13} ${y + 22}h26v7h-26z" fill="#ffc21a"/>`).join('')}`)
 };
 
-/* ---------- The wardrobe: kinds of clothes as pictures ---------- */
+/* ---------- Kinds of clothes as pictures ---------- */
 const FACE = { 'Áo': ['tee', 3], 'Váy': ['dress', 1], 'Quần': ['overall', 4], 'Áo dài': ['aodai', 0], 'Đồ bộ': ['set', 0], 'Đồ ngủ': ['pj', 5] };
 export function wardrobe() {
   const list = TYPES.map(t => [t, S.items.filter(i => i.cat === t).length]).filter(x => x[1]); if (list.length < 2) return '';
-  return `<section class="wardrobe"><h2>Mở tủ đồ của bé</h2><div class="doors">${list.map(([t, n]) => `<button data-act="door" data-v="${t}"><span class="onRod">${drawn(FACE[t])}</span><b>${t}</b><small>${n} món</small></button>`).join('')}</div></section>`;
+  return `<section class="catWall wall ${wall()}"><div class="wallHead"><h2>Danh mục cho bé</h2></div><div class="doors">${list.map(([t, n]) => `<button data-act="door" data-v="${t}"><span class="candy">${garland()}<span class="kindArt" style="--tone:${PALETTE[FACE[t][1]][3]}">${drawn(FACE[t])}</span><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></i></span><b>${t}</b><small>${n} món</small></button>`).join('')}</div></section>`;
 }
 acts.door = b => { $(`[data-act=cat][data-v="${b.dataset.v}"]`)?.click(); $('#shop').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); };
 

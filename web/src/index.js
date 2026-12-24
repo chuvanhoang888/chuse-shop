@@ -12,7 +12,7 @@ import { markPaid, unmarkPaid } from './fees.js';
 import { tryPush, addPush, dropPush, news, pushKey, readNews } from './notify.js';
 import { sweep } from './sweep.js';
 import { fullPromos, money, priceOf } from '../public/price.js';
-import { isCut, photoFor } from '../public/rules.js';
+import { isCut, isLocal, photoFor } from '../public/rules.js';
 
 const LIVE = "i.status = 'live' AND s.state = 'ok'";
 async function boot(env, me) {
@@ -121,6 +121,8 @@ export default {
   async scheduled(event, env) { await tidy(env, event.scheduledTime); if (new Date(event.scheduledTime).getUTCHours() === 19) await sweep(env); }, // 2 in the morning in Viet Nam
   async fetch(request, bindings, ctx) {
     const url = new URL(request.url), env = { ...bindings, site: url.protocol === 'https:' ? url.origin : '', later: p => ctx.waitUntil(p) };
+    // Passwords and addresses must not travel unencrypted. Local runs have no certificate.
+    if (url.protocol === 'http:' && !isLocal(url.hostname)) { url.protocol = 'https:'; return Response.redirect(url.href, 308); }
     try {
       // A flood from one line stops here, before it costs any database work. Files are left out: one page can hold a hundred photos.
       if (!url.pathname.startsWith('/media/') && env.GATE && !(await env.GATE.limit({ key: ip(request) })).success) throw new Fail(429, 'Bạn mở nhanh quá. Chờ một phút rồi thử lại nhé.');

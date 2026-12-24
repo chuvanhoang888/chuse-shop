@@ -2,7 +2,7 @@
 addEventListener('push', e => e.waitUntil((async () => {
   let title = 'Chuse có tin mới', url = '/thong-bao', tag = 'chuse';
   try { const r = await fetch('/api/news'), n = r.ok && (await r.json()).notices.find(n => !n.seen); if (n) { title = n.title; url = n.url; tag = n.id; } } catch { /* offline again: the plain title still helps */ }
-  await registration.showNotification(title, { tag, renotify: true, icon: '/icon.svg', data: url });
+  await registration.showNotification(title, { tag, renotify: true, icon: '/icon.png', data: url });
 })()));
 addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil((async () => {
   const url = new URL(e.notification.data, location.origin).href, open = (await clients.matchAll({ type: 'window', includeUncontrolled: true }))[0];

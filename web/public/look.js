@@ -31,7 +31,7 @@ Object.assign(acts, {
   lookIn: () => zoom(z + 1), lookOut: () => zoom(z - 1),
   lookBy: b => { turn(+b.dataset.d); $(`[data-d="${b.dataset.d}"]`, box)?.focus(); }
 });
-box.addEventListener('close', () => { fingers.clear(); start = null; quiet = 0; document.documentElement.classList.remove('locked'); box.innerHTML = ''; if (at !== from) acts.view({ dataset: { act: 'view', v: 'p' + at } }); $('.stage [data-act=look]')?.focus({ preventScroll: true }); });
+box.addEventListener('close', () => { fingers.clear(); start = null; quiet = 0; document.documentElement.classList.remove('locked'); box.innerHTML = ''; if (at !== from) acts.view({ dataset: { act: 'view', v: 'p' + at } }); $('.stage .top')?.focus({ preventScroll: true }); });
 box.addEventListener('keydown', e => { const k = { ArrowLeft: () => turn(-1), ArrowRight: () => turn(1), '+': acts.lookIn, '=': acts.lookIn, '-': acts.lookOut }[e.key]; if (k) { e.preventDefault(); k(); } });
 box.addEventListener('wheel', e => { e.preventDefault(); if (img()) zoom(z * Math.exp(-e.deltaY / 400), e.clientX, e.clientY, false); }, { passive: false });
 

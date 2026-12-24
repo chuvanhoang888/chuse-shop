@@ -2,6 +2,7 @@ import { strike, strikesOf } from './strikes.js';
 import { tell, tellShop } from './notify.js';
 import { feeRows } from './fees.js';
 import { openReturns } from './after.js';
+import { THEMES } from '../public/calendar.js';
 import { DAY, STRIKES } from '../public/rules.js';
 import { Fail, bad, body, itemsOf, json, phone, settings, text, unpackShop } from './lib.js';
 
@@ -40,6 +41,7 @@ export async function saveSettings(request, env) {
     if (!/^n[a-z0-9]{1,19}$/.test(l?.id) || !/^#[0-9a-f]{6}$/.test(l?.bg)) throw bad('Ngành hàng chưa đúng.');
     return { id: l.id, bg: l.bg, name: text(l.name, 20, 2, 'Tên ngành cần ít nhất 2 chữ cái.'), types: (Array.isArray(l.types) ? l.types : []).map(t => text(t, 30)).filter(Boolean).slice(0, 6) };
   });
+  if ('theme' in b) { if (typeof b.theme !== 'string' || !Object.hasOwn(THEMES, b.theme)) throw bad('Chưa có giao diện này.'); next.theme = b.theme; }
   if ('phone' in b) next.phone = b.phone ? phone(b.phone) : ''; // the number buyers see on Chuse's own orders
   if ('phone' in next) await env.DB.prepare("UPDATE shops SET phone = ? WHERE id = 'chuse'").bind(next.phone).run();
   if ('bank' in b) next.bank = text(b.bank, 200); // where shops send the fee; only shops see it

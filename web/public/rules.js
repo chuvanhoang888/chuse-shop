@@ -22,3 +22,5 @@ export const ASKED = 'Khách nhờ hủy'; // a shop cancelling for the buyer is
 export const WHY_CANCEL = ['Không muốn mua nữa', 'Đặt nhầm size, màu hoặc món', 'Sai địa chỉ, số điện thoại', 'Cần gấp, đợi không kịp'];
 export const ASK_CANCEL = 1;   // days for a shop to answer a buyer who wants out while it is packing, then the order is cancelled
 export const RET = { ask: 'Chờ shop trả lời', agreed: 'Được trả hàng, chờ hoàn tiền', refused: 'Shop từ chối trả hàng', chuse: 'Chuse đang xem', refunded: 'Đã hoàn tiền', closed: 'Không được trả hàng' };
+// True on the maker's own machine, by name or by number.
+export const isLocal = host => /^(localhost|[\d.]+|\[.*\])$/.test(host);

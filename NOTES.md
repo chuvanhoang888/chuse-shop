@@ -41,6 +41,7 @@ Cập nhật 23/12/2026.
 - Trả hàng và đánh giá đính kèm được 3 ảnh, khách không cần tài khoản. Hoàn tiền là shop tự chuyển khoản, web không giữ tiền.
 - Khách báo cáo được món của shop khác. Báo cáo không tự gỡ hàng, để shop đối thủ không lợi dụng.
 - Đang đóng đăng ký shop mới. Bật ở Quản trị, Cài đặt khi xong thủ tục sàn.
+- Khi chưa có shop nào khác, Quản trị mở thẳng "Hàng của Chuse" và giấu các mục Kiểm tra hàng, Shop, Thu phí shop. Nút "Đăng món mới" nằm trên đầu mọi trang Quản trị.
 - Nail & Spa đang ẩn. Bật ở Cài đặt thì hiện trang "sắp mở".
 - Giấy tờ của shop chỉ chủ shop và quản trị viên xem được.
 - Tủ đồ gia đình Tết, đặt lịch và bảng giá nail chỉ có trong demo, chưa làm ở web thật.
@@ -91,8 +92,19 @@ Nằm trong `web/public/play.js`, hình vẽ bằng SVG của Chuse, không dùn
 - Hồ sơ bé (`public/kids.js`): tối đa 5 bé, có tên gọi, con thú, chiều cao. Chỉ lưu trên máy khách, không gửi về Chuse. Mỗi bé có sổ đo chiều cao riêng.
 - Món có mục "Dành cho" (cột `items.kid`, migration 0011): bé gái, bé trai, hoặc để trống là cả hai. Món đăng trước đó đều là cả hai, shop tự sửa nếu cần.
 
+## Trang chủ và bộ lọc
+
+- Slider đầu trang và hàng "Đồ mới về" nằm ở `public/banner.js`, dùng chung bộ trượt `public/slide.js`. Nội dung slider theo mùa lấy từ `public/feast.js`.
+- Màu và khung của từng mùa là các lớp `.w-noel`, `.w-moi`, `.w-tao`, `.w-tatnien`, `.w-tet` trong `style.css`; nền len ở `knit.svg`.
+- Các trang khác của khách (sale, trang món, shop, tài khoản, đặt hàng, tin nhắn, chính sách) mặc theo mùa qua `dressPage` trong `public/feast.js`. Trang bán hàng, quản trị và nail không đổi.
+- Mọi hàng trượt ngang kéo được bằng chuột và có nút mũi tên khi rê chuột vào: `public/pull.js`, tự áp cho hàng mới, không cần khai báo.
+- Quản trị viên chọn giao diện ở `/quan-tri/giao-dien`, lưu trong `settings.theme`. `auto` đổi theo ngày. Danh sách ở `THEMES` trong `public/calendar.js`. Xem thử bằng `/?giaodien=tet`. Bật một mùa khi chưa tới ngày thì chữ trên web ghi là sắp tới, không ghi sai ngày.
+- Vịt Chuse trên web là vịt trắng 3D, ảnh trong `web/public/duck` (`plain`, `noel`, `moi`, `tet`, kèm `-lid` là mắt nhắm để chớp). Dựng bằng `web/tools/duck3d.mjs`. Dịp Tết vịt đội khăn đóng xếp nếp chữ nhân, mặc áo dài.
+- Bộ lọc giá, tuổi, bé trai/gái, màu ở `public/sift.js`. Đổi mốc giá thì sửa danh sách trong file này.
+
 ## Ảnh và video của món
 
+- Trang món xếp ảnh thành chồng thẻ (`public/deck.js`): video luôn là thẻ đầu nếu món có video, quẹt trái phải để đổi thẻ. Các thẻ còn lại xòe sang hai bên, khung càng rộng càng xòe nhiều (tối đa 3 thẻ mỗi bên).
 - Bấm ảnh ở trang món để xem lớn (`public/look.js`): bấm, chụm hai ngón hoặc lăn chuột để phóng to, vuốt để sang ảnh khác.
 - Mục lướt video tự hiện khi có ít nhất một món gắn video. Bảy món mẫu trên máy đang gắn clip mẫu; dữ liệu này không theo code lên GitHub.
 - Mỗi món tối đa 9 ảnh và 1 video. Số ảnh nằm ở `PHOTOS` trong `public/rules.js`.
@@ -132,6 +144,14 @@ Biết trước, chưa chặn được:
 - Shop tự đặt hàng của mình rồi tự đánh giá 5 sao.
 
 Khi đưa lên mạng: bật xác thực hai lớp cho Cloudflare và GitHub, dùng số điện thoại riêng cho tài khoản quản trị (không phải số công khai của Chuse), bật Bot Fight Mode, đặt cảnh báo chi phí, sao lưu D1 định kỳ ra ngoài, tắt địa chỉ `workers.dev` sau khi có tên miền.
+
+## Web trên mạng
+
+- Địa chỉ tạm: https://chuse-shop.chuse-shop.workers.dev (lên mạng 24/12/2026). Database và kho ảnh trên mạng tách riêng với dữ liệu ở máy.
+- Chỉ dùng tài khoản Cloudflare riêng của chủ shop. `account_id` trong `wrangler.jsonc` khóa vào tài khoản đó, đăng nhập nhầm tài khoản khác thì lệnh báo lỗi.
+- Cập nhật web: trong thư mục `web`, chạy `npm test`, rồi `npm run db:live` nếu có migration mới, rồi `npm run deploy`.
+- Tạo quản trị viên trên mạng: đăng ký trên web trước, rồi `npm run admin -- <số điện thoại> --live`.
+- Đừng đổi `preview_database_id`: dữ liệu ở máy lưu theo mã này, đổi là web ở máy trông như trống.
 
 ## Chưa làm
 
